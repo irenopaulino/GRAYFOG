@@ -1,0 +1,5 @@
+const D={x:24,y:84,r:12},T={x:180,y:38,r:14},G=[8,10,12,14,17,20,11],P=[[47,90],[64,63],[96,53],[123,38],[149,46],[165,54],[112,95],[45,65],[43,102],[141,75],[55,64],[21,23]];
+const H=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),toca=(a,b)=>Math.abs(H(a,b)-a.r-b.r)<=.8,bate=(a,b)=>H(a,b)<a.r+b.r-.8;
+function busca(falta){const S=[];let longe=0;const go=(c,ug,up)=>{const u=c[c.length-1];longe=Math.max(longe,c.length-1);if(toca(u,T)){S.push(c.slice(1).map(q=>'eng'+q.i+'(raio '+q.r+')@pino'+q.k).join(' > '));return}
+for(let i=0;i<7;i++)if(!ug.has(i)&&!falta.includes(i))for(let k=0;k<12;k++)if(!up.has(k)){const n={x:P[k][0],y:P[k][1],r:G[i],i,k};if(!toca(u,n)||bate(n,T)||c.some(q=>bate(q,n)))continue;go([...c,n],new Set([...ug,i]),new Set([...up,k]))}};go([D],new Set,new Set);return[S,longe]}
+for(const[f,n]of[[[],'com todas'],[[3],'sem a da pia (caso do print)'],[[4],'sem a da cama'],[[5],'sem a do casaco'],[[3,4,5],'sem as tres']]){const[s,l]=busca(f);console.log(n,'| solucoes:',s.length,'| maior fila:',l);s.slice(0,4).forEach(x=>console.log('   ',x))}

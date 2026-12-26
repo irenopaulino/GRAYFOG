@@ -1,0 +1,6 @@
+/tmp/claude-0/s/059065444534/scratchpad/nasc/r15/camadas.npz
+/tmp/claude-0/s/059065444534/scratchpad/nasc/r15/luz.npz
+/tmp/claude-0/s/059065444534/scratchpad/nasc/rastro_sala.txt
+/tmp/claude-0/s/059065444534/scratchpad/nasc/sala43.py
+/tmp/claude-0/s/059065444534/scratchpad/nasc/luz_padrao.py
+/tmp/claude-0/s/059065444534/scratchpad/nasc/rastro.py
