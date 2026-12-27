@@ -8,6 +8,7 @@ const CASA := {
 	"quarto": {nome = "Quarto", e = "corredor", vx = 2.47, dj = 183, ja = [276, 112], lp = [[196, 118, 12, 58, 1.2]]},
 	"cozinha": {nome = "Cozinha", e = "corredor", dj = 46, ja = [184, 112], lp = []},
 	"kit": {nome = "Casa", dj = 150, ja = [252, 112], lp = [[214, 118, 20, 110, 1.25], [374, 118, 12, 70, 1.1]], sempre = true},
+	"beira": {nome = "Lago Negro", ja = [392, 100], lp = [[210, 140, 30, 135, 2.0]], sempre = true, lago = true},
 	"porao": {nome = "Porão", ja = [98, 70], lp = [[237, 64, 30, 95, 1.5]]},
 	"escritorio": {nome = "Escritório", e = "corredor", vx = 6.82, dj = -40, ja = [127, 112], lp = [[272, 118, 14, 66, 1.3]]}}
 const PISTAS := {
@@ -28,6 +29,8 @@ const PTS := {
 	"escritorio": [["ejan", 1.9, "Ver janela"], ["maq", 4.35, "Ver relatório"], ["mural", 4.9, "Ver mural"], ["fitaP", 5.45, "Ver gravador"], ["arq", 6.95, "Ver arquivo"], ["elivro", 8.25, "Ver estante"]]}
 # a kitnet do Fischer usa a posicao em pontos da pintura
 const PTAB := [["ab_disco", 142, "Ver toca-disco", {py = 122}], ["ab_dip", 296, "Ver diploma", {py = 74}], ["ab_sofa", 230, "Ver sofá", {py = 150}], ["ab_tel", 307, "Ver telefone", {py = 138}], ["ab_tv", 373, "Ver TV", {py = 151}], ["ab_bar", 447, "Ver bebidas", {py = 124}], ["ab_fogao", 561, "Fritar um ovo", {py = 124}], ["ab_gelo", 602, "Ver geladeira", {py = 100}]]
+# no lago cada ponto tem lugar no mundo 3D; a posicao na tela vem da camera
+const PLAG := [["lg_corpo", Vector2(456, 220), "Ver o corpo"], ["lg_bolsa", Vector2(541, 216), "Abrir a bolsa"], ["lg_sapato", Vector2(364, 232), "Ver sapato"], ["lg_agua", Vector2(604, 178), "Ver o lago"], ["lg_carro", Vector2(172, 146), "Entrar no carro", {porta = 1}]]
 var pontos := {}
 var k := "sala"
 var f := {}
@@ -48,7 +51,9 @@ var guardaZ := {}
 
 func _init() -> void:
 	for q in PTS: pontos[q] = PTS[q].map(func(p): return ponto(p, p[1]))
+	pontos["beira"] = PLAG.map(func(p): var o := ponto([p[0], 4.7, p[2]] + p.slice(3), 4.7); o.w = p[1]; return o)
 	pontos["kit"] = PTAB.map(func(p): return ponto(p, 4.7 + (p[1] / 1.5 - 235.0) / 41.0))
+func lago() -> bool: return k == "beira"
 func ponto(p: Array, X: float) -> Dictionary:
 	var o := {k = p[0], X = X, nome = p[2], y = 0, py = 136, porta = 0}
 	if p.size() > 3: o.merge(p[3], true)
@@ -161,6 +166,20 @@ func examina(q: String) -> String:
 		"ab_tv": return "Um homem vendendo faca que corta sapato. Deixo ligada pela companhia."
 		"ab_bar": return "Café da manhã, almoço e jantar."
 		"ab_fogao": Pz.J.ovo.novo = true; abre("ovo")
+		"lg_corpo":
+			dep = func():
+				dep = func(): fala("Fischer", "Quem ligou já sabia a resposta antes de eu chegar. Isso me incomoda mais do que o corpo.")
+				fala("O corpo", "Marca roxa no pescoço e no rosto. Afogamento com hematoma? A água não bate em ninguém.")
+			acha("lg1"); obj = "Vá até a casa do antigo investigador" if tem("lg2") else "Descubra quem ela era"; return "Me falaram em afogamento. Duvido. Ninguém vem nadar aqui às duas da manhã."
+		"lg_bolsa":
+			if not tem("lg1"): return "Primeiro ela. Depois as coisas dela."
+			dep = func(): acha("lg2"); obj = "Vá até a casa do antigo investigador"; fala("Papel dobrado", "Um nome e um número. É o investigador que eu vim substituir. O que ele queria com ela?")
+			return "Batom, dinheiro trocado e recibo de motel por hora. Já sei do que ela vivia."
+		"lg_sapato": return "Um só. O outro não está na margem. Ela não chegou aqui andando."
+		"lg_agua": return "Lisa e gelada. Ela estava boiando quando acharam. Quem acharia, no escuro?"
+		"lg_carro":
+			if not tem("lg2"): return "Ainda não. Não vim até aqui para assinar embaixo do que me disseram."
+			vaiCasa()
 		"ab_gelo": return "Ovos, gelo e mostarda. Um bilhete do senhorio que eu finjo não ter visto."
 	return ""
 
@@ -245,13 +264,36 @@ func saidas() -> void:
 	var C: Dictionary = CASA[k]
 	if C.has("d") and Luta.h.x > 428: vai2(C.d, "d")
 	elif C.has("e") and Luta.h.x < 44: vai2(C.e, "e")
+## o proximo passo: {k = ponto deste comodo} ou {lado = 1 ou -1} quando e para trocar de comodo. {} = explorar
+func alvo() -> Dictionary:
+	if lago(): return {k = "lg_corpo" if not tem("lg1") else "lg_bolsa" if not tem("lg2") else "lg_carro"}
+	if k == "kit": return {} if tem("v_ab_fogao") else {k = "ab_fogao"}
+	var a := []
+	if fim: a = ["sala", "sair"]
+	elif tem("aberta"): a = (["escritorio", "mural"] if tem("fita") else ["escritorio", "fitaP"]) if luz else ["porao", "forca"]
+	elif tem("chaveE"): a = ["corredor", "pe"]
+	elif tem("montada") or tem("foto1") and tem("foto2"): a = ["sala", "lareira"]
+	elif tem("alcap"): a = ["quarto", "foto1"] if tem("foto2") else ["porao", "foto2"] if luz else ["porao", "forca"]
+	elif tem("chaveA"): a = ["cozinha", "alca"]
+	elif engs() == 3: a = ["sala", "relogio"]
+	elif engs() == 0 and not tem("v_pe"): a = ["corredor", "pe"]
+	else: return {}
+	if a[0] == k: return {k = a[1]}
+	const LINHA := ["sala", "corredor", "cozinha"]; const DENTRO := {quarto = ["corredor", "pq"], escritorio = ["corredor", "pe"], porao = ["cozinha", "alca"]}
+	if k == "porao": return {k = "sobe"}
+	if DENTRO.has(k): return {lado = -1}
+	var d: String = DENTRO[a[0]][0] if DENTRO.has(a[0]) else a[0]
+	return {k = DENTRO[a[0]][1]} if d == k else {lado = 1 if LINHA.find(d) > LINHA.find(k) else -1}
+func visto(p: Dictionary) -> bool: return tem("v_" + p.k) and not p.porta and alvo().get("k", "") != p.k
 func procura() -> void:
 	foco = null
 	var h = Luta.h
 	if lendo != "" or tr != null or h.m != "" or Luta.atk >= 0: return
-	var m := 24.0
+	var m := 24.0; var al: String = alvo().get("k", "")
 	for p in pts():
 		var q: float = absf(h.x - D.mX(p.X)) + maxf(0, p.y - 6 - h.y if p.y else h.y - 176) * .8
+		if visto(p): q = q * 1.6 + 2   # o que ja foi visto so aparece bem de perto
+		elif p.k == al: q *= .7
 		if q < m: m = q; foco = p
 
 # ---------- salvar
@@ -297,6 +339,10 @@ func vence() -> void:
 	lendo = "fim"; Luta.solta(); Som.toca("fim"); apagaSalvo(); UI.venceu()
 
 # ---------- comeco
+func vaiCasa() -> void: tr = {t = 0.0, ok = false, fn = func(): f = {}; apagaSalvo(); casa()}
+func beira() -> void:
+	limpa(); AB = true; entra("beira"); Mundo.roupa(false); var h = Luta.h; h.x = 218; h.y = 172; h.d = 1; obj = "Veja o corpo"; UI.itens([])
+	fala("Lago Negro", "Um corpo boiando no lago, disseram. São duas da manhã. Quem vai nadar a essa hora?")
 func casa() -> void:
 	AB = false; Mundo.roupa(false)
 	if not carrega():

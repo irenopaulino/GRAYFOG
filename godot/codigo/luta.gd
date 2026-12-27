@@ -72,6 +72,7 @@ func passagem(x: float, y: float) -> bool:
 	var C: Dictionary = Hist.CASA[Hist.k]
 	return y >= 147 and y <= 177 and (C.has("d") and x > 300 and x < 470 or C.has("e") and x < 150 and x > 0)
 func livre(x: float, y: float, z := false) -> bool:
+	if Hist.lago(): return y >= 148 and y <= 192 and x >= 40 and x <= 444 and Mundo.lago.cabe(x * 1.5, y * 1.5)
 	if not z and passagem(x, y) and (x > 400 or x < 62): return true
 	return y >= 136 and y <= 206 and x >= 52 + (206 - y) * .42 - 14 and x <= 418 - (206 - y) * .42 + 22 and not (Hist.k == "sala" and x > 112 and x < 174 and y > 140 and y < 159)
 func tab(A: Array, u: float) -> float:

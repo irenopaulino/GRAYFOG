@@ -3,7 +3,9 @@ extends Node
 var pv := Vector2i.ZERO
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var hash = UI.js("location.hash")
-	if "--casa" in a or (hash is String and "casa" in hash): Hist.casa()
+	if "--lago" in a or (hash is String and "lago" in hash): Hist.beira()
+	elif "--casa" in a or (hash is String and "casa" in hash): Hist.casa()
+	elif OS.has_feature("web") or "--menu" in a: Hist.beira(); UI.escolhe()
 	else: Hist.comecaAb()
 	UI.arruma()
 	if OS.has_feature("web") and hash is String and "teste" in hash: add_child(load("res://testes/espia.gd").new())

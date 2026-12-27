@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Botoes, textos, telas por cima do jogo e toda a entrada (dedo, mouse, teclado).
-const VERSAO := "versão 51 · Godot"
+const VERSAO := "versão 70 · Godot"
 const DES := {sai = ["x.....x", ".x...x.", "..x.x..", "...x...", "..x.x..", ".x...x.", "x.....x"], volta = ["..xxx..", ".x...x.", "x....x.", "x..xxxx", "x...xx.", ".x...x.", "..xxx.."], foto = ["xxxxxxx", "x.....x", "x..x..x", "x.xxx.x", "xxxxxxx", "x.....x", "xxxxxxx"], eng = ["..x.x..", ".xxxxx.", "xxx.xxx", ".x...x.", "xxx.xxx", ".xxxxx.", "..x.x.."], chave = [".xx....", "x..x...", "x..xxxx", ".xx..x.", ".......", ".......", "......."], gazua = ["x......", ".x.....", "..x....", "...x...", "....x..", "....xx.", "......x"], meia = ["xxxx...", "x..x...", "x.x....", "x..x...", "x.x....", "xxxx...", "......."], som = ["...x..x", "..xx.x.", "xxxx.x.", "xxxx.x.", "xxxx.x.", "..xx.x.", "...x..x"], mudo = ["...x...", "..xx.x.x", "xxxx..x", "xxxx..x", "xxxx.x.x", "..xx...", "...x..."]}
 const BAR := [["m", "tam", "Pixel: tamanho", 1, 5, .5], ["m", "qtd", "Pixel: quantidade", 0, 100, 5], ["*", "shq", "Shader: quantidade", 0, 100, 5], ["*", "lin", "Shader: linhas", 1, 16, 1], ["*", "shg", "Shader: gradiente", 0, 100, 5], ["g", "tam", "Grão: tamanho", .5, 5, .25], ["g", "esp", "Grão: espaçamento", 1, 10, .5], ["g", "forte", "Grão: força", 10, 300, 10]]
 
@@ -22,13 +22,13 @@ class Barra extends Control:
 	var b: Array; var nome := Label.new(); var val := Label.new(); var ok := true
 	func _init(q: Array) -> void:
 		b = q; custom_minimum_size = Vector2(300, 24); nome.text = q[2]; nome.label_settings = UI.letra(13, "#d8d4c4", true); val.label_settings = UI.letra(13, "#d8c79a", true); val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; add_child(nome); add_child(val); nome.position.y = 4; val.position.y = 4; mouse_filter = MOUSE_FILTER_IGNORE; UI.barras.append(self)
-	func grupo() -> String: return ("m" if Mundo.MP else "s") if b[0] == "*" else b[0]
+	func grupo() -> String: var m: String = "l" if Hist.lago() else "m"; return (m if Mundo.MP else "s") if b[0] == "*" else m if b[0] == "m" else b[0]
 	func maximo() -> float: return 200.0 if b[1] == "shq" and not Mundo.MP else float(b[4])
 	func trilho() -> Rect2: return Rect2(160, 0, size.x - 204, 24)
 	func arrasta(p: Vector2) -> void:
 		if b[0] == "m" and not Mundo.MP: return
 		var r := trilho(); var v: float = snappedf(lerpf(b[3], maximo(), clampf((p.x - global_position.x - r.position.x) / r.size.x, 0, 1)), b[5]); Mundo.AJ[grupo()][b[1]] = v
-		if Mundo.MP and b[1] in ["lin", "shg"] and Mundo.AJ.m.shq == 0: Mundo.AJ.m.shq = 50.0
+		if Mundo.MP and b[1] in ["lin", "shg"] and Mundo.AJ[grupo()].shq == 0: Mundo.AJ[grupo()].shq = 50.0
 		if b[0] == "g": Mundo.GR = true
 		Mundo.ajusta(); UI.grao()
 	func _process(_d: float) -> void:
@@ -36,10 +36,11 @@ class Barra extends Control:
 	func _draw() -> void:
 		var v: float = Mundo.AJ[grupo()][b[1]]; var r := trilho(); var x := r.position.x + r.size.x * clampf((v - b[3]) / (maximo() - b[3]), 0, 1); val.text = String.num(v, 2); val.position.x = size.x - 38; val.size.x = 38; modulate.a = .35 if b[0] == "m" and not Mundo.MP or b[0] == "g" and not Mundo.GR else 1.0; draw_rect(Rect2(r.position.x, 11, r.size.x, 3), D.cor("#3a4148")); draw_rect(Rect2(r.position.x, 11, x - r.position.x, 3), D.cor("#d8c79a")); draw_rect(Rect2(x - 6, 5, 12, 14), D.cor("#d8c79a"))
 
+var objA := ""; var objT := 0.0
 var fonte: Font; var negrito: FontVariation
 var botoes: Array = []; var barras: Array = []; var toque := false; var celular := false
 var tela := TextureRect.new(); var graoR := ColorRect.new(); var escuro := ColorRect.new(); var R := Control.new()
-var esq: VBoxContainer; var vidaR: Control; var resL: Label; var objL: Label; var itensR: HBoxContainer; var nav: HBoxContainer; var topo: HBoxContainer; var caixaAj: PanelContainer; var ajV: VBoxContainer; var ajB: HBoxContainer
+var esq: VBoxContainer; var vidaR: Control; var resL: Label; var objL: Label; var itensR: HBoxContainer; var nav: HBoxContainer; var topo: HBoxContainer; var caixaAj: PanelContainer; var ajV: VBoxContainer; var ajR: ScrollContainer; var ajB: HBoxContainer
 var bC: Botao; var bM: Botao; var bA: Botao; var bAcao: Botao; var bCad: Botao; var bTc: Botao; var bMp: Botao; var bGn: Botao; var bAj: Botao; var bSom: Botao
 var dicaL: Label; var avisoL: Label; var dicaT := 0.0; var avisoT := 0.0
 var tampa := {}; var falaT: Label; var falaS: Label; var falaR: Label; var falaC: PanelContainer
@@ -73,7 +74,7 @@ func js(s: String): return JavaScriptBridge.eval(s) if OS.has_feature("web") els
 func _ready() -> void:
 	fonte = load("res://dados/courier400.woff2"); negrito = FontVariation.new(); negrito.base_font = fonte; negrito.variation_embolden = .75
 	celular = OS.has_feature("android") or str(js("''+matchMedia('(hover:hover) and (pointer:fine)').matches")) == "false"; toque = celular or str(js("''+matchMedia('(any-pointer:coarse)').matches")) == "true" or "--toque" in OS.get_cmdline_user_args(); celular = celular or "--toque" in OS.get_cmdline_user_args()
-	var base := CanvasLayer.new(); base.layer = 0; add_child(base); layer = 2; tela.texture = Mundo.vp.get_texture(); tela.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; tela.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; base.add_child(tela); escuro.color = Color.BLACK; escuro.set_anchors_preset(Control.PRESET_FULL_RECT); base.add_child(escuro)
+	var base := CanvasLayer.new(); base.layer = 0; add_child(base); layer = 2; tela.texture = Mundo.vp.get_texture(); tela.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; tela.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; base.add_child(tela); var pal := ShaderMaterial.new(); pal.shader = load("res://luz/paleta.gdshader"); pal.set_shader_parameter("lut", D.tex("lut")); tela.material = pal; escuro.color = Color.BLACK; escuro.set_anchors_preset(Control.PRESET_FULL_RECT); base.add_child(escuro)
 	graoR.set_anchors_preset(Control.PRESET_FULL_RECT); graoR.material = Mundo.mat("grao"); graoR.visible = false; base.add_child(graoR)
 	for c in [tela, escuro, graoR]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	R.set_anchors_preset(Control.PRESET_FULL_RECT); R.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(R)
@@ -90,7 +91,7 @@ func _ready() -> void:
 	topo = linha([]); topo.add_theme_constant_override("separation", 6); R.add_child(topo)
 	bTc = Botao.new("TELA CHEIA", cheia, 13); bMp = Botao.new("MICROPÍXEL", func(): Mundo.MP = not Mundo.MP; Mundo.ajusta(); Mundo.guarda(); Luta.toca1(), 13); bGn = Botao.new("GRÃO", func(): Mundo.GR = not Mundo.GR; grao(); Mundo.guarda(); Luta.toca1(), 13); bAj = Botao.new("AJUSTES", func(): caixaAj.visible = not caixaAj.visible; Luta.toca1(), 13); bCad = Botao.new("CADERNO" if toque else "Q: CADERNO", caderno, 14)
 	for b in [bTc, bMp, bGn, bAj, bCad]: topo.add_child(b)
-	caixaAj = PanelContainer.new(); caixaAj.add_theme_stylebox_override("panel", caixa("#0c0e11e8", "#3a4148", 10)); caixaAj.visible = false; R.add_child(caixaAj); ajV = VBoxContainer.new(); ajV.add_theme_constant_override("separation", 0); caixaAj.add_child(ajV); ajB = linha([]); ajV.add_child(ajB)
+	caixaAj = PanelContainer.new(); caixaAj.add_theme_stylebox_override("panel", caixa("#0c0e11e8", "#3a4148", 10)); caixaAj.visible = false; R.add_child(caixaAj); ajV = VBoxContainer.new(); ajV.add_theme_constant_override("separation", 0); ajR = ScrollContainer.new(); ajR.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; ajR.mouse_filter = Control.MOUSE_FILTER_IGNORE; ajV.size_flags_horizontal = Control.SIZE_EXPAND_FILL; caixaAj.add_child(ajR); ajR.add_child(ajV); ajB = linha([]); ajV.add_child(ajB)
 	for b in BAR: ajV.add_child(Barra.new(b))
 	ajV.add_child(Botao.new("VOLTAR AO PADRÃO", func(): Mundo.AJ = Mundo.PAD.duplicate(true); Mundo.ajusta(); grao(); Mundo.guarda(), 13, 36))
 	dicaL = rot("", 14, "#d9c79a", true, true); dicaL.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dicaL.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; R.add_child(dicaL); avisoL = rot("", 22, "#d8d4c4", true, true); avisoL.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; R.add_child(avisoL)
@@ -105,7 +106,9 @@ func _ready() -> void:
 	v = nova("cader", "#06070ac4"); v.add_child(centro(rot("Caderno", 18, "#e2c27a", true))); cadO = rot("", 16, "#d8d4c4"); cadO.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(cadO); rolo = ScrollContainer.new(); rolo.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rolo.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(centro(rolo)); lista = VBoxContainer.new(); lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lista.add_theme_constant_override("separation", 8); rolo.add_child(lista)
 	bSom = Botao.new("", func(): Som.liga(); Som.muda(not Som.mudo); bSom.icone("mudo" if Som.mudo else "som"); bSom.liga(not Som.mudo); Mundo.guarda()); bSom.icone("mudo" if Som.mudo else "som"); bSom.liga(not Som.mudo); v.add_child(linha([Botao.new("FECHAR", caderno), Botao.new("RECOMEÇAR", Hist.zera), bSom]))
 	v = nova("ganhou", "#06070ac4"); v.add_child(centro(rot("Fim da fase 1", 26, "#e2c27a", true))); v.add_child(texto("Os cinco mortos saíram do mesmo cemitério. É para lá que a estrada leva.")); v.add_child(linha([Botao.new("JOGAR DE NOVO", Hist.zera)]))
-	v = nova("fimab", "#06070ac4"); v.add_child(texto("Fim do teste da abertura. Depois vêm o uísque, o cigarro, o telefone e a estrada.")); v.add_child(linha([Botao.new("FRITAR OUTRO", func(): tampa.fimab.visible = false; Hist.lendo = ""; Pz.J.ovo.novo = true; Hist.abre("ovo")), Botao.new("IR PARA A CABANA", func(): tampa.fimab.visible = false; Hist.lendo = ""; Hist.f = {}; Hist.casa())]))
+	v = nova("fimab", "#06070ac4"); v.add_child(texto("O telefone toca: acharam um corpo boiando no Lago Negro.")); v.add_child(linha([Botao.new("IR PARA O LAGO", func(): tampa.fimab.visible = false; Hist.lendo = ""; Hist.beira())])); v.add_child(linha([Botao.new("FRITAR OUTRO", func(): tampa.fimab.visible = false; Hist.lendo = ""; Pz.J.ovo.novo = true; Hist.abre("ovo")), Botao.new("IR PARA A CABANA", func(): tampa.fimab.visible = false; Hist.lendo = ""; Hist.f = {}; Hist.casa())]))
+	v = nova("comeco", "#06070ab8"); v.add_theme_constant_override("separation", 14); v.add_child(centro(rot("Começar por onde?", 22, "#e2c27a", true)))
+	for q in [["LAGO NEGRO (NOVO)", func(): Hist.beira()], ["CASA DO FISCHER", func(): Hist.comecaAb()], ["CABANA", func(): Hist.limpa(); Hist.casa()]]: v.add_child(linha([Botao.new(q[0], func(): comeca(q[1]))]))
 	v = nova("fim", "#0b0508b8"); v.add_child(centro(rot("Você morreu", 34, "#c4473a", true))); v.add_child(centro(rot("Toque para tentar de novo" if toque else "Clique para tentar de novo", 16, "#d8d4c4")))
 	abreP = nova("abre", "#000000"); abreA = rot("", 19, "#cfcabb"); abreA.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; abreA.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; abreB = rot("", 14, "#9a9484"); abreB.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; abreP.add_theme_constant_override("separation", 18); abreP.add_child(abreA); abreP.add_child(abreB)
 	Som.muda(Som.mudo); grao(); get_window().size_changed.connect(mede); mede()
@@ -121,14 +124,13 @@ func mede() -> void:
 	arruma()
 func arruma() -> void:
 	var W := tam.x; var H := tam.y; var estreito := W <= 620; var M := margem
-	for b in [bMp, bGn]:
-		var onde := ajB if estreito else topo
-		if b.get_parent() != onde: b.reparent(onde, false)
-		if not estreito: topo.move_child(b, 1 if b == bMp else 2)
+	if bMp.get_parent() != (ajB if estreito else topo): bMp.reparent(ajB if estreito else topo, false)
+	if not estreito: topo.move_child(bMp, 1)
+	ajB.visible = estreito; for b in barras: b.custom_minimum_size.y = clampf((H - 58 - M.y - 14 - 38 - (44 if estreito else 0)) / 8.0, 19, 24)
 	for b in [bTc, bMp, bGn, bAj, bCad]: b.l.label_settings.font_size = 12 if W <= 760 else 13
 	bTc.visible = not OS.has_feature("android")
 	esq.position = Vector2(10 + M.x, 8 + M.y); objL.custom_minimum_size.x = W * (.27 if estreito and Hist.AB else .42)
-	canto(topo, 1, 0, Vector2(12 + M.z, 8 + M.y)); canto(caixaAj, 1, 0, Vector2(12 + M.z, 58 + M.y)); caixaAj.custom_minimum_size.x = minf(330, W - 24); canto(nav, 1, 1, Vector2(16 + M.z, 16 + M.w))
+	canto(topo, 1, 0, Vector2(12 + M.z, 8 + M.y)); canto(caixaAj, 1, 0, Vector2(12 + M.z, 58 + M.y)); caixaAj.custom_minimum_size.x = minf(330, W - 24); ajR.custom_minimum_size.y = minf(H - 58 - M.y - 14, barras[0].custom_minimum_size.y * 8 + 38 + (44 if estreito else 0)); caixaAj.reset_size(); canto(nav, 1, 1, Vector2(16 + M.z, 16 + M.w))
 	if celular: canto(bAcao, 1, 1, Vector2(16 + M.z, 84 + M.w))
 	else: bAcao.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); bAcao.grow_horizontal = Control.GROW_DIRECTION_BOTH; bAcao.grow_vertical = Control.GROW_DIRECTION_BEGIN; bAcao.offset_top = -40; bAcao.offset_bottom = -40; bAcao.offset_left = 0; bAcao.offset_right = 0
 	dicaL.custom_minimum_size.x = W * (.55 if estreito else .44); dicaL.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); dicaL.grow_vertical = Control.GROW_DIRECTION_BEGIN; dicaL.offset_left = 16 + M.x; dicaL.offset_right = dicaL.offset_left; dicaL.offset_bottom = -(90 if estreito else 14) - M.w; dicaL.offset_top = dicaL.offset_bottom
@@ -151,9 +153,11 @@ func dica(s: String, t := 4.0) -> void: dicaL.text = s; dicaT = t
 func aviso(s: String) -> void: avisoL.text = s; avisoT = 1.7
 func fala(t: String, s: String) -> void: falaT.text = t; falaS.text = s; tampa.fala.visible = true
 func fecha() -> void:
-	for n in ["fala", "painel", "cader", "ganhou", "fim", "fimab"]: tampa[n].visible = false
+	for n in ["fala", "painel", "cader", "ganhou", "fim", "fimab", "comeco"]: tampa[n].visible = false
 func morreu(v: bool) -> void: tampa.fim.visible = v
 func venceu() -> void: tampa.ganhou.visible = true
+func comeca(fn: Callable) -> void: tampa.comeco.visible = false; Hist.lendo = ""; Som.liga(); fn.call()
+func escolhe() -> void: fecha(); Hist.lendo = "abre"; tampa.comeco.visible = true   # so no link de teste
 func fimAb() -> void: Hist.lendo = "abre"; tampa.fimab.visible = true
 func legenda(a: String, b: String) -> void: pzL.text = "[center][b]%s[/b] %s[/center]" % [a, b] if a != "" else ""
 func medePz(P: Joguinho) -> void:
@@ -211,9 +215,10 @@ func quadro(dt: float) -> void:
 	tela.size = Vector2(Mundo.vp.size) * Mundo.K / W.content_scale_factor; escuro.color.a = 0.0 if Hist.tr == null else minf(1, Hist.tr.t / .2 if Hist.tr.t < .22 else (.5 - Hist.tr.t) / .2)
 	var m: bool = Luta.quer(); bC.escreve("RECARREGAR" if m else "CORRER"); bC.liga(not m and Luta.corre); bM.escreve("BAIXAR" if m else "MIRAR"); bA.escreve("ATIRAR" if m else "BATER"); bMp.escreve("MICROPÍXEL" if Mundo.MP else "SHADER"); bMp.liga(Mundo.MP); bGn.liga(Mundo.GR); bAj.liga(aj); bCad.l.label_settings.font_color = D.cor("#f0d48a" if Hist.nova else "#d8d4c4")
 	bTc.escreve("SAIR" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "TELA CHEIA")
-	nav.visible = celular and not lendo and not ab and not aj; topo.visible = not lendo and not solto; bCad.visible = not ab; caixaAj.modulate.a = 0.0 if lendo or solto else 1.0; bAcao.visible = Hist.foco != null and not lendo and not solto and not aj and Hist.tr == null
-	if bAcao.visible: bAcao.escreve(Hist.foco.nome if toque else "E: " + Hist.foco.nome)
-	vidaR.visible = not ab; resL.visible = not ab; itensR.visible = not ab; resL.text = "Reserva %d" % h.res; objL.text = Hist.obj; vidaR.queue_redraw()
+	nav.visible = celular and not lendo and not ab and not aj; topo.visible = not solto and Hist.lendo in ["", "fala"]; bCad.visible = not ab; caixaAj.modulate.a = 1.0 if topo.visible else 0.0; bAcao.visible = Hist.foco != null and not lendo and not solto and not aj and Hist.tr == null
+	if bAcao.visible: var ja: bool = Hist.visto(Hist.foco); var nm: String = "Rever " + Hist.foco.nome.substr(Hist.foco.nome.find(" ") + 1) if ja else Hist.foco.nome; bAcao.escreve(nm if toque else "E: " + nm); bAcao.modulate.a = .7 if ja else 1.0
+	if bAcao.visible and bAcao.ouro == Hist.visto(Hist.foco): bAcao.ouro = not bAcao.ouro; bAcao.pinta()
+	vidaR.visible = not ab; resL.visible = not ab; itensR.visible = not ab; resL.text = "Reserva %d" % h.res; objL.text = "> " + Hist.obj if Hist.obj != "" else ""; objT = 0.0 if objA != Hist.obj else objT + dt; objA = Hist.obj; objL.label_settings.font_color = D.cor("#ffcf4a") if objT < 6 and int(objT * 3) % 2 == 0 or objT > 6 else D.cor("#fff6d8"); vidaR.queue_redraw()
 	dicaT -= dt; dicaL.modulate.a = move_toward(dicaL.modulate.a, 1.0 if dicaT > 0 and not lendo else 0.0, dt * 2.5); avisoT -= dt; avisoL.modulate.a = move_toward(avisoL.modulate.a, 1.0 if avisoT > 0 else 0.0, dt * 2)
 	if graoR.visible:
 		graoT -= dt
@@ -222,7 +227,7 @@ func quadro(dt: float) -> void:
 # ---------- entrada
 func botaoEm(p: Vector2) -> Botao:
 	var T: Control = null
-	for n in ["fala", "painel", "cader", "ganhou", "fimab", "abre"]:
+	for n in ["fala", "painel", "cader", "ganhou", "fimab", "comeco", "abre"]:
 		if tampa[n].visible and not (n == "painel" and Hist.solto()): T = tampa[n]
 	for i in range(botoes.size() - 1, -1, -1):
 		var b: Botao = botoes[i]

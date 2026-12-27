@@ -31,7 +31,9 @@ func fala() -> void:
 	if Hist.lendo == "fala": await s(.3); await tap(UI.tam / 2)
 func usa(n: String) -> void:
 	for p in Hist.pts():
-		if p.k == n: await anda(D.mX(p.X)); break
+		if p.k == n:
+			for i in 3 if Hist.lago() else 1: await anda(D.mX(p.X))   # no lago o ponto anda com a camera
+			break
 	if Hist.foco == null or Hist.foco.k != n: ok("chegar em " + n + " (foco %s x %.0f)" % [Hist.foco.k if Hist.foco else "-", Luta.h.x], false); return
 	await get_tree().process_frame; await tap(UI.bAcao.get_global_rect().get_center()); await s(.1)
 func limpaZ() -> void:

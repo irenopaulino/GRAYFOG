@@ -2,12 +2,13 @@ extends Node
 ## Tudo que aparece no comodo: pintura com micropixel, lanterna, corpos, sangue, chuva, camera.
 const VD := [[200, 37, 30, 23], [234, 37, 29, 23], [200, 64, 30, 40], [234, 64, 29, 40]]
 const PISCA := [0, 1, 1, 2, 1, 2, 2, 1, 0, 1, 2, 1, 1, 0, 1, 2]
-const PAD := {m = {tam = 1.0, qtd = 100.0, shq = 0.0, lin = 4.0, shg = 100.0}, s = {shq = 100.0, lin = 8.0, shg = 0.0}, g = {tam = 1.0, esp = 1.0, forte = 100.0}}
+const PAD := {m = {tam = 1.0, qtd = 100.0, shq = 0.0, lin = 4.0, shg = 100.0}, s = {shq = 100.0, lin = 8.0, shg = 0.0}, g = {tam = 1.0, esp = 1.0, forte = 100.0}, l = {tam = 1.0, qtd = 100.0, shq = 0.0, lin = 4.0, shg = 100.0}}   # l: lago, mesmo filtro da cabana
 var AJ := PAD.duplicate(true)
 var MP := true; var GR := false
 var vp := SubViewport.new(); var raiz := Node2D.new(); var cima := Node2D.new()
 var fundo := Sprite2D.new(); var chao := Sprite2D.new(); var frente := Sprite2D.new(); var facho := Sprite2D.new(); var breu := Sprite2D.new()
 var vida := Pincel.new(); var chuva := Pincel.new(); var alto := Pincel.new(); var luzes := Pincel.new()
+var lago: Lago   # Lago Negro em folhas
 var hB: Corpo; var hS: Corpo
 var mF: ShaderMaterial; var mM: ShaderMaterial; var mB: ShaderMaterial
 var K := 1; var DPR := 1.0; var cx := 0; var cy := 0; var cam = null; var t := 0.0; var dt := .016
@@ -52,11 +53,12 @@ func ajusta() -> void:
 	var v: Dictionary = AJ.m if MP else AJ.s
 	for m in [mF, mM, mB]:
 		m.set_shader_parameter("mp", 1.0 if MP else 0.0); m.set_shader_parameter("tam", AJ.m.tam); m.set_shader_parameter("qtd", AJ.m.qtd / 100); m.set_shader_parameter("shq", v.shq / 100); m.set_shader_parameter("lin", v.lin); m.set_shader_parameter("shg", v.shg / 100)
+	if lago: var q: Dictionary = AJ.l if MP else AJ.s; lago.ajusta(AJ.l.tam, AJ.l.qtd / 100, q.shq / 100, q.lin, q.shg / 100)
 	mB.set_shader_parameter("mudou", 0.0 if v.lin == PAD.s.lin and v.shg == PAD.s.shg else 1.0)
 
 # ---------- corpos
 func corpo(n: String, pal: String, P: Array) -> Corpo:
-	var c := Corpo.new(); c.tx = D.tex(n + "_a"); c.P = P; var m := mat("corpo"); m.set_shader_parameter("relevo", D.tex(n + "_n")); m.set_shader_parameter("paleta", D.tex("paleta_" + pal)); m.set_shader_parameter("lim", D.hL if n == "heroi" else D.zL); c.material = m; c.light_mask = 0; c.tapa(2 if n == "heroi" else 1); cima.add_child(c); return c
+	var c := Corpo.new(); c.tx = D.tex(n + "_a"); c.P = P; var m := mat("corpo"); m.set_shader_parameter("relevo", D.tex(n + "_n")); m.set_shader_parameter("paleta", D.tex("paleta_" + pal)); m.set_shader_parameter("lim", D.hL if n == "heroi" else D.zL); m.set_shader_parameter("fino", 1.0 if n == "heroi" else 0.0); c.material = m; c.light_mask = 0; c.tapa(2 if n == "heroi" else 1); cima.add_child(c); return c
 func sombra(n: String, P: Array) -> Corpo: var c := Corpo.new(); c.tx = D.tex(n + "_a"); c.P = P; c.material = mat("sombra"); c.z_index = 4; c.light_mask = 0; cima.add_child(c); return c
 func nasce(z) -> void: z.B = corpo("zumbi", "zumbi", D.zP); z.S = sombra("zumbi", D.zP)
 func roupa(casa: bool) -> void:
@@ -120,7 +122,7 @@ func medeLan(q: int, px: float, py: float) -> void:
 		else: X = h.x * 1.5 + h.d * 16; Y = h.y * 1.5 - 52; A = .5 if h.m == "morre" else -.05
 	lanA += (A - lanA) * (1 - exp(-16 * dt)); LZ = [X, Y, h.d, roundf(lanA * 24) / 24]
 func naLan(x: float, y: float) -> float:
-	if Hist.k == "kit": return 0
+	if Hist.k == "kit" or Hist.lago(): return 0
 	var a: float = x * 1.5 - LZ[0]; var b: float = y * 1.5 - 62 - LZ[1]; var d := sqrt(a * a + b * b)
 	if a * LZ[2] < 4 or d > 250: return 0
 	return roundf(clampf(1.6 - absf(atan2(b, absf(a)) - LZ[3]) / .35, 0, 1) * maxf(0, 1.15 - d / 250) * 4) / 4
@@ -155,8 +157,12 @@ func cresce() -> void:
 
 # ---------- troca de comodo
 func troca(k: String) -> void:
-	cam = null; imgAtual = -1; chSujo = true; frente.visible = k == "sala"; BAF.clear(); FU.clear(); capsulas.map(tiraCap); capsulas = []; var kit := k == "kit"
-	for m in [mF, mM]: poeImg(m, "l", ["la", "lb", "lf"], k); m.set_shader_parameter("vl", D.tex("kit_v" if kit else k + "_vl")); m.set_shader_parameter("liso", .62 if Hist.CASA[k].has("sempre") else .80)
+	cam = null; imgAtual = -1; chSujo = true; frente.visible = k == "sala"; BAF.clear(); FU.clear(); capsulas.map(tiraCap); capsulas = []; var lag := k == "beira"; var kit := k == "kit" or lag
+	if lag and lago == null: lago = Lago.new(); cima.add_child(lago); cima.move_child(lago, 0); ajusta()
+	if lago: lago.liga(lag)
+	fundo.visible = not lag
+	if lag: k = "kit"
+	for m in [mF, mM]: poeImg(m, "l", ["la", "lb", "lf"], k); m.set_shader_parameter("vl", D.tex("kit_v" if kit else k + "_vl")); m.set_shader_parameter("liso", .62 if kit or Hist.CASA[k].has("sempre") else .80)
 	for m in [mF, mM, mB]: m.set_shader_parameter("lan", 0.0 if kit else 1.0)
 	if not kit: breu.texture = D.tex(k + "_breu"); facho.texture = D.tex(k + "_facho")
 	fundo.texture = D.tex("kit_v" if kit else k + "_vl"); frente.texture = fundo.texture
@@ -168,7 +174,7 @@ func poeImg(m: ShaderMaterial, l: String, u: Array, k: String) -> void:
 	if k == "kit": l = "s"
 	for i in 3: m.set_shader_parameter(u[i], D.tex("%s_%s_%s" % [k, l, "abf"[i]]))
 func pintura() -> void:
-	var k: String = Hist.k; var i := 0
+	var k: String = "kit" if Hist.lago() else Hist.k; var i := 0
 	if k == "sala": i = PISCA[int(t * 2.5) % 16]
 	elif Hist.luz and Hist.CASA[k].lp.size() and k != "kit": i = 1
 	if i == imgAtual: return
@@ -184,7 +190,10 @@ func desenha(d: float) -> void:
 	var a: float = (705 - V.x) / 2.0 if V.x > 665 else clampf(h.x * 1.5 - V.x / 2.0 + (clampf(h.ox * .42, -V.x * .36, V.x * .36) if h.m in ["mira", "tiro", "rec"] else 0.0), 20, 705 - V.x - 20)
 	cam = a if cam == null else cam + (a - cam) * (1 - exp(-7.7 * dt)); cx = roundi(cam); cy = roundi((318 - V.y) * .5 if V.y >= 318 else clampf(h.y * 1.5 - V.y * .8, 0, 318 - V.y)); raiz.position = Vector2(-cx, -cy)
 	cima.position = Vector2(roundf(sin(t * 91) * Luta.tremor * .5), roundf(cos(t * 77) * Luta.tremor * .35)) if Luta.tremor > .3 else Vector2.ZERO
-	pintura(); var q := Luta.pose(); var kit: bool = Hist.k == "kit"; medeLan(q, roundf(h.x * 1.5), roundf(h.y * 1.5)); var lz := Vector4(LZ[0], LZ[1], LZ[2], LZ[3])
+	if Hist.lago():
+		lago.quadro(dt, cx, cy + V.y)
+		for p in Hist.pts(): var u: Vector2 = p.w; p.X = 4.7 + (u.x / 1.5 - 235.0) / 41.0; p.py = u.y
+	pintura(); var q := Luta.pose(); var kit: bool = Hist.k == "kit" or Hist.lago(); medeLan(q, roundf(h.x * 1.5), roundf(h.y * 1.5)); var lz := Vector4(LZ[0], LZ[1], LZ[2], LZ[3])
 	for m in [mF, mM, mB]: m.set_shader_parameter("lz", lz)
 	acende(hB, hS, q, h.x, h.y, h.d, D.MV.andam.i + int(h.fm * 24) % 24 if h.anda2 and h.m in ["mira", "tiro"] else -1, false, 0)
 	hB.visible = not (h.inv > 0 and h.m != "dano" and h.m != "morre" and int(t * 14) % 2)
@@ -214,10 +223,34 @@ func desVida(g: Node2D) -> void:
 		if fuT < 0: fuT = .22; FU.append({n = 0.0, f = randf() * 6})
 		for p in FU: p.n += dt; var s := 2 if p.n > 1.8 else 1; g.draw_rect(Rect2(roundf(229 + sin(p.n * 1.7 + p.f) * (1 + p.n * 1.6)), roundf(179 - p.n * 13), s, s), Color(.745, .745, .72, roundf(.34 * maxf(0, 1 - p.n / 3.4) * 12) / 12))
 		FU = FU.filter(func(p): return p.n < 3.4)
-	if Hist.lendo != "": return
-	for p in Hist.pts():   # luzinha do que da para examinar
-		if p.y or not p.porta and Hist.tem("v_" + p.k): continue
-		var X := roundf(D.mX(p.X) * 1.5); var Y: float = p.py + roundf(sin(t * 2.6 + p.X) * 1.4); var on: bool = Hist.foco != null and Hist.foco.k == p.k; var al := 1.0 if on else .55 + .3 * sin(t * 2.2 + p.X * 3); g.draw_rect(Rect2(X - 2, Y - 2, 5, 5), Color(D.cor("#0c0d10"), al)); g.draw_rect(Rect2(X - 1, Y - 1, 3, 3), Color(D.cor("#f4e2ac" if on else "#c79a50"), al))
+const SETA := ["##########", "#oooooooo#", "#oooooooo#", ".#oooooo#.", "..#oooo#..", "...#oo#...", "....##...."]
+const CHECK := ["......##", ".....#o#", "##..#oo#", "#o##oo#.", "#oooo#..", ".#oo#...", "..##...."]
+const LUPA := ["..###..", ".#ooo#.", "#oo.oo#", "#o...o#", "#oo.oo#", ".#ooo#.", "..###.."]
+const LADO := ["##.....", "#o##...", "#ooo##.", "#ooooo#", "#ooooo#", "#ooo##.", "#o##...", "##....."]
+func figura(g: Node2D, L: Array, x: float, y: float, cor: Color, vira := false) -> void:   # x: meio, y: base
+	var X: float = roundf(x) - (L[0].length() >> 1); var Y: float = roundf(y) - L.size(); var n: int = L[0].length()
+	for j in L.size():
+		for i in n:
+			var c: String = L[j][n - 1 - i if vira else i]
+			if c != ".": g.draw_rect(Rect2(X + i, Y + j, 1, 1), Color(D.cor("#0b0c0e"), cor.a) if c == "#" else cor)
+func marcas(g: Node2D) -> void:
+	if Hist.lendo != "" or Hist.tr != null: return
+	var al: Dictionary = Hist.alvo(); var h = Luta.h; var bx := roundf(absf(sin(t * 3.4)) * 4)
+	for p in Hist.pts():
+		var X: float = roundf(D.mX(p.X) * 1.5); var Y: float = p.py - 5; var on: bool = Hist.foco != null and Hist.foco.k == p.k; var eh: bool = al.get("k", "") == p.k
+		if lago and lago.visible: lago.contorno(p.k, Color("#ffd76a", .55 + .45 * sin(t * 5)) if eh else Color("#f4ead0", .9) if on else Color(1, 1, 1, 0))
+		if eh:   # proximo passo: seta grande pulando
+			figura(g, SETA, X, Y - bx, D.cor("#ffcf4a")); var u := fmod(t * .9, 1.0)
+			if not Hist.lago(): var r := roundf(4 + u * 9); g.draw_rect(Rect2(X - r, Y + 5 - roundf(r * .5), r * 2, roundf(r)), Color(1, .81, .29, (1 - u) * .8), false, 1)
+		elif Hist.visto(p): figura(g, CHECK, X, Y, D.cor("#b6c7b4" if on else "#8fa293"))   # ja visto
+		elif on: figura(g, SETA, X, Y - bx * .5, D.cor("#e9e2cc"))
+		else: figura(g, LUPA, X, Y - roundf(sin(t * 2.2 + X) * 1.2), Color(D.cor("#d9cfae"), .8))   # da para examinar
+	# alvo fora da tela ou em outro comodo: seta na borda
+	var V := vp.size; var d: int = al.get("lado", 0)
+	if al.has("k"):
+		for p in Hist.pts():
+			if p.k == al.k: var X: float = D.mX(p.X) * 1.5; d = -1 if X < cx + 6 else 1 if X > cx + V.x - 6 else 0
+	if d: figura(g, LADO, (cx + V.x - 12 if d > 0 else cx + 12) + d * bx, h.y * 1.5 - 50, D.cor("#ffcf4a"), d < 0)
 func recorta(g: Node2D, r: Rect2, L: Array, dj: float, c: Color) -> void:
 	for v in L:
 		var i := r.intersection(Rect2(v[0], v[1], v[2], v[3]))
@@ -254,6 +287,7 @@ func fio(g: Node2D, a: Vector2, b: Vector2, de: int, c: Color) -> void:
 	var T := Traco.new(); T.g = g; var n := maxf(absf(b.x - a.x), absf(b.y - a.y))
 	if n > de: var i := a.lerp(b, de / n); T.reta(c, i.x, i.y, b.x, b.y)
 func desLuzes(g: Node2D) -> void:
+	marcas(g)
 	var h = Luta.h; var E: PackedFloat32Array = escurid.get(Hist.k, PackedFloat32Array())
 	if Hist.k != "kit" and Luta.clar <= 0:   # olhos no escuro
 		for z in Luta.zs:
