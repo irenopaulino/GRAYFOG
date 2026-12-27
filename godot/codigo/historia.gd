@@ -64,7 +64,9 @@ func acha(n: String) -> void: f[n] = 1
 func pista(n: String) -> void:
 	if not tem(n): acha(n); nova = true
 func balas(n: String, q: int) -> String:
-	acha(n); Luta.h.res += q; Som.toca("pega"); return "%d balas de pistola." % q
+	acha(n); Luta.h.res += q; Som.toca("pega"); return D.t("%d balas de pistola.") % q
+func cart(q: int) -> String: Luta.h.rc += q; return D.t("%d cartuchos de escopeta.") % q
+func ganhaEsc() -> void: acha("esc"); Luta.h.pc = Luta.TUBO; Luta.h.rc += 10
 func engs() -> int: return int(tem("e1")) + int(tem("e2")) + int(tem("e3"))
 func pts() -> Array: return pontos[k]
 func solto() -> bool: return lendo == "pz" and Pz.nome == "gazua"
@@ -82,7 +84,7 @@ func usa() -> void:
 	acha("v_" + p.k)
 	var s := examina(p.k)
 	if s != "":
-		var n: String = p.nome; n = n.substr(n.find(" ") + 1); fala(n[0].to_upper() + n.substr(1), s)
+		var n := D.t(p.nome); n = n.substr(n.find(" ") + 1); fala(n[0].to_upper() + n.substr(1), s)
 
 ## devolve o texto; vazio quando a acao ja abriu alguma coisa
 func examina(q: String) -> String:
@@ -97,7 +99,7 @@ func examina(q: String) -> String:
 		"relogio":
 			if tem("chaveA"): return "Voltou a andar. O fundo está vazio."
 			var n := 3 - engs(); abre("relogio")
-			if n: dep = fala.bind("Relógio", "Assim ele não anda. Faltam %d engrenagens. Devem estar pela casa." % n if n > 1 else "Assim ele não anda. Falta uma engrenagem. Deve estar pela casa.")
+			if n: dep = fala.bind("Relógio", D.t("Assim ele não anda. Faltam %d engrenagens. Devem estar pela casa.") % n if n > 1 else "Assim ele não anda. Falta uma engrenagem. Deve estar pela casa.")
 		"lareira":
 			if tem("chaveE"): return "O buraco atrás da pedra está vazio."
 			if tem("montada"): abre("pedras")
@@ -125,10 +127,10 @@ func examina(q: String) -> String:
 			pista("foto1"); Som.toca("pega"); zumbi1(); meta()
 			return "Atrás do vidro tem metade de uma foto rasgada. Mostra uma lareira de pedra. Falta a outra metade."
 		"calend": return "Um dia circulado de vermelho. Foi a noite em que a moça sumiu."
-		"roupa": return "Só cabides." if tem("roupa") else "Dentro de uma caixa de sapato, " + balas("roupa", 8)
+		"roupa": return "Só cabides." if tem("roupa") else pegaRoupa()
 		"pia":
 			if tem("pia"): return "Só panos velhos."
-			acha("e3"); meta(); return "Atrás dos panos tem uma engrenagem grande e " + balas("pia", 6)
+			acha("e3"); meta(); return D.t("Atrás dos panos tem uma engrenagem grande e ") + balas("pia", 6)
 		"alca":
 			if tem("alcap"): vai("porao", "c")
 			elif tem("chaveA"): abre("gazua")
@@ -147,7 +149,7 @@ func examina(q: String) -> String:
 		"forca":
 			if luz: return "Ligada."
 			abre("forca")
-		"pote": return "Conservas. Algumas já estouraram." if tem("pote") else "Atrás das conservas, " + balas("pote", 6)
+		"pote": return "Conservas. Algumas já estouraram." if tem("pote") else D.t("Atrás das conservas, ") + balas("pote", 6) + D.t(" E mais ") + cart(4)
 		"ejan": return "O trinco está quebrado por fora. Foi por aqui que entraram."
 		"maq": return "Uma folha pela metade na máquina: \"Eu mesmo vi o Sr. Dale ser enterrado. Ontem ele estava parado na minha janela.\""
 		"mural":
@@ -157,14 +159,25 @@ func examina(q: String) -> String:
 			if tem("fita"): return "A fita acabou."
 			if luz: abre("fita")
 			else: Som.toca("seco"); fala("Gravador", "Sem energia. A caixa de força deve ficar no porão.")
-		"arq": return "Pastas de óbitos." if tem("arq") else "Atrás das pastas, " + balas("arq", 10)
+		"arq": return "Pastas de óbitos." if tem("arq") else D.t("Atrás das pastas, ") + balas("arq", 10) + D.t(" E mais ") + cart(5)
 		"elivro": return "Livros sobre enterros, venenos e sono. Muitas páginas marcadas."
 		"ab_disco": return "O lado B está gasto. É o lado de quem bebe sozinho."
 		"ab_dip": return "Homicídios, norte da Califórnia. Devia ter saído da parede no dia em que me demitiram."
 		"ab_sofa": return "Tem uma cama no anúncio do aluguel. O anúncio mentiu."
+		"ab_tel" when tem("toca"):
+			f.erase("toca"); Som.toca("gancho")
+			dep = func():
+				dep = func():
+					dep = func():
+						dep = func(): tr = {t = 0.0, ok = false, fn = func(): beira(true)}
+						fala("Fischer", "Eu nem perguntei do que ela morreu.")
+					fala("Voz no telefone", "Foi afogamento, detetive. É só vir e assinar.")
+				fala("Fischer", "São duas da manhã. Quem vai nadar a essa hora?")
+			fala("Voz no telefone", "Mark Fischer? Encontraram um corpo boiando no lago.")
 		"ab_tel": return "Mudo por enquanto. De madrugada, telefone só toca por causa de gente morta."
 		"ab_tv": return "Um homem vendendo faca que corta sapato. Deixo ligada pela companhia."
 		"ab_bar": return "Café da manhã, almoço e jantar."
+		"ab_fogao" when tem("toca"): return "O telefone primeiro."
 		"ab_fogao": Pz.J.ovo.novo = true; abre("ovo")
 		"lg_corpo":
 			dep = func():
@@ -182,6 +195,12 @@ func examina(q: String) -> String:
 			vaiCasa()
 		"ab_gelo": return "Ovos, gelo e mostarda. Um bilhete do senhorio que eu finjo não ter visto."
 	return ""
+
+func pegaRoupa() -> String:
+	var s := D.t("Dentro de uma caixa de sapato, ") + balas("roupa", 8)
+	if tem("esc"): return s + D.t(" E mais ") + cart(6)
+	ganhaEsc(); dep = func(): UI.dica("Abra a MALETA para trocar de arma", 6)
+	return D.t("Encostada atrás dos casacos, uma escopeta de bombear, carregada. ") + s + D.t(" E mais 10 cartuchos.")
 
 func meta() -> void:
 	if AB: return
@@ -216,7 +235,7 @@ func fecha() -> void:
 	if dep.is_valid():
 		var d := dep; dep = Callable(); d.call()
 	meta(); salva()
-	if AB and abDepois and lendo == "": abDepois = false; UI.fimAb()
+	if AB and abDepois and lendo == "": abDepois = false; acha("toca"); tocaT = 0.0; obj = "Atenda o telefone"
 
 # ---------- troca de comodo
 func vai(q: String, l: String) -> void:
@@ -254,10 +273,15 @@ func evento() -> void:
 		if k == "corredor" and not tem("zf1"): acha("zf1"); depois(.5, func(): Luta.brota(3, 1))
 		if k == "sala" and not tem("zf2"): acha("zf2"); Luta.poe(170, 170); Luta.poe(290, 166); Luta.apaga()
 	salva()
+var tocaT := 0.0   # telefone da casa: toca ate ele atender
 func passa(dt: float) -> void:
+	if tem("toca") and k == "kit":
+		tocaT -= dt
+		if tocaT <= 0: tocaT = 4.2; Som.toca("telefone")
 	if tr == null: return
 	tr.t += dt
 	if not tr.ok and tr.t >= .22: tr.ok = true; tr.fn.call()
+	if tr == null: return   # a cena nova pode limpar tudo
 	if tr.t >= .5: tr = null
 func saidas() -> void:
 	if AB or tr != null or Luta.h.m == "morre": return
@@ -267,6 +291,7 @@ func saidas() -> void:
 ## o proximo passo: {k = ponto deste comodo} ou {lado = 1 ou -1} quando e para trocar de comodo. {} = explorar
 func alvo() -> Dictionary:
 	if lago(): return {k = "lg_corpo" if not tem("lg1") else "lg_bolsa" if not tem("lg2") else "lg_carro"}
+	if k == "kit" and tem("toca"): return {k = "ab_tel"}
 	if k == "kit": return {} if tem("v_ab_fogao") else {k = "ab_fogao"}
 	var a := []
 	if fim: a = ["sala", "sair"]
@@ -303,7 +328,7 @@ func salva() -> void:
 	for q in guardaZ: V[q] = guardaZ[q].filter(func(z): return z.a != "die").size()
 	V[k] = Luta.vivos()
 	var a := FileAccess.open(ARQ, FileAccess.WRITE)
-	if a: a.store_string(JSON.stringify({k = k, f = f.keys(), luz = luz, fim = fim, vem = vem, res = Luta.h.res, pente = Luta.h.pente, hp = Luta.h.hp, vivos = V}))
+	if a: a.store_string(JSON.stringify({k = k, f = f.keys(), luz = luz, fim = fim, vem = vem, res = Luta.h.res, pente = Luta.h.pente, arma = Luta.h.arma, mala = UI.mala.lug, pc = Luta.h.pc, rc = Luta.h.rc, hp = Luta.h.hp, vivos = V}))
 func carrega() -> bool:
 	if not FileAccess.file_exists(ARQ): return false
 	var o = JSON.parse_string(FileAccess.get_file_as_string(ARQ))
@@ -312,7 +337,9 @@ func carrega() -> bool:
 	for q in o.f: f[q] = 1
 	luz = o.luz; fim = int(o.fim); vem = null if o.vem == null else [o.vem[0], int(o.vem[1]), int(o.vem[2])]
 	var h = Luta.h
-	h.res = int(o.res); h.pente = int(o.pente); h.hp = maxi(3, int(o.hp)); entra(o.k)
+	h.res = int(o.res); h.pente = int(o.pente); h.arma = int(o.get("arma", 0)); h.pc = int(o.get("pc", 0)); h.rc = int(o.get("rc", 0)); UI.mala.lug = {}
+	for q in o.get("mala", {}): var l: Array = o.mala[q]; UI.mala.lug[q] = [int(l[0]), int(l[1]), int(l[2])]
+	h.hp = maxi(3, int(o.hp)); entra(o.k)
 	h.x = D.mX(1.35) + 22 if k == "porao" else 66.0 if CASA[k].has("e") else 300.0
 	for q in o.vivos:
 		for i in int(o.vivos[q]):
@@ -332,7 +359,7 @@ func limpa() -> void:
 	for z in Luta.zs:
 		if is_instance_valid(z.B): z.B.queue_free(); z.S.queue_free()
 	guardaZ = {}; Luta.zs = []; f = {}; luz = false; fim = 0; vem = null; dep = Callable(); nova = false; lendo = ""; tr = null; foco = null; AB = false; abDepois = false
-	Pz.novos(); Luta.novoHeroi(); Mundo.lava()
+	Pz.novos(); Luta.novoHeroi(); UI.mala.lug = {}; Mundo.lava()
 func zera() -> void:
 	apagaSalvo(); limpa(); UI.fecha(); comecaAb()
 func vence() -> void:
@@ -340,15 +367,15 @@ func vence() -> void:
 
 # ---------- comeco
 func vaiCasa() -> void: tr = {t = 0.0, ok = false, fn = func(): f = {}; apagaSalvo(); casa()}
-func beira() -> void:
+func beira(ligaram := false) -> void:
 	limpa(); AB = true; entra("beira"); Mundo.roupa(false); var h = Luta.h; h.x = 218; h.y = 172; h.d = 1; obj = "Veja o corpo"; UI.itens([])
-	fala("Lago Negro", "Um corpo boiando no lago, disseram. São duas da manhã. Quem vai nadar a essa hora?")
+	fala("Lago Negro", "Já puseram ela no saco. Muita pressa para um afogamento." if ligaram else "Um corpo boiando no lago, disseram. São duas da manhã. Quem vai nadar a essa hora?")
 func casa() -> void:
 	AB = false; Mundo.roupa(false)
 	if not carrega():
 		entra("sala"); var h = Luta.h; h.x = 300; h.y = 170; h.d = -1; pos = [300.0, 170.0, -1]
 		fala("A cabana", "Era a casa do detetive que eu vim substituir. Preciso saber no que ele trabalhava quando foi morto.")
-		dep = func(): UI.dica("Arraste para andar. Chegue perto das coisas para examinar" if UI.toque else "WASD anda, Shift corre, E examina, espaço bate, botão direito mira", 7)
+		dep = func(): UI.dica("Ande com a alavanca. Chegue perto das coisas para examinar" if UI.toque else "WASD anda, Shift corre, E examina, espaço bate, botão direito mira", 7)
 	meta()
 func comecaAb() -> void:
 	AB = true; entra("kit"); Mundo.roupa(true); var h = Luta.h

@@ -10,9 +10,17 @@ func ok(n: String, v: bool) -> void:
 	print("ok   " if v else "ERRO ", n)
 	if not v: erros += 1
 func tira(n: String) -> void:
-	RenderingServer.render_loop_enabled = true
+	RenderingServer.render_loop_enabled = true; confere(n)
 	for i in 4: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://../fotos/%s.png" % n); RenderingServer.render_loop_enabled = false
+## nenhum texto na tela pode sobrar em portugues quando a lingua e ingles
+func confere(n: String) -> void:
+	if D.lingua != "en": return
+	var P := RegEx.create_from_string("[ãõçáéíóúâêôàÃÕÇÁÉÍÓÚÂÊÔ]"); var K: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dados/lingua_en.json"))
+	for l in UI.R.find_children("*", "Label", true, false) + [UI.pzL]:
+		if l.is_visible_in_tree():
+			var v: String = D.t(l.text)
+			if P.search(v) or K.get(v, v) != v: ok("%s em ingles: %s" % [n, v], false)
 func toque(p: Vector2, on: bool, i := 0) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p * get_window().content_scale_factor; e.pressed = on; Input.parse_input_event(e)
 func arrasto(p: Vector2, i := 0) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = p * get_window().content_scale_factor; Input.parse_input_event(e)
 func tap(p: Vector2) -> void: toque(p, true); await s(.06); toque(p, false); await s(.06)

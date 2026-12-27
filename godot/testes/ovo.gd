@@ -19,7 +19,6 @@ func roda() -> void:
 	for i in 6: arrasto(pz(150, 112 - i * 9)); await get_tree().process_frame
 	await s(.12); ok("no ar", J.ar != null); await tira("ovo3%d" % UI.tam.x); toque(pz(150, 60), false); await s(1.5); ok("virou %s forca %.0f" % [J.virou, J.vp], J.virou or J.st != 3); await s(2)
 	if J.st == 3: await puxa(pz(150, 112), pz(80, 100), .4, false); await s(1); toque(pz(80, 100), false)
-	ok("servido", J.st >= 4); await tira("ovo4%d" % UI.tam.x); await s(3); ok("fala final: " + UI.falaS.text, Hist.lendo == "fala"); await fala(); await s(.2); ok("fim da abertura", UI.tampa.fimab.visible); await tira("fimab%d" % UI.tam.x)
-	for b in UI.botoes:
-		if is_instance_valid(b) and b.l.text == "IR PARA A CABANA": await tap(b.get_global_rect().get_center()); break
-	await s(.3); ok("cabana", Hist.k == "sala")
+	ok("servido", J.st >= 4); await tira("ovo4%d" % UI.tam.x); await s(3); ok("fala final: " + UI.falaS.text, Hist.lendo == "fala"); await fala(); await s(.2); ok("telefone toca", Hist.tem("toca") and "telefone" in Hist.obj); await tira("tel1%d" % UI.tam.x); await usa("ab_fogao"); ok("fogao espera", Hist.lendo == "fala"); await fala(); await usa("ab_tel"); ok("atendeu", Hist.lendo == "fala" and not Hist.tem("toca")); await tira("tel2%d" % UI.tam.x)
+	for i in 4: ok("ainda em casa", Hist.k == "kit"); await fala(); await s(.1)
+	await s(1); ok("chegou no lago", Hist.k == "beira" and Hist.lendo == "fala"); await tira("tel3%d" % UI.tam.x); await fala(); await s(.2); ok("solto no lago", Hist.lendo == "" and Hist.obj == "Veja o corpo")

@@ -33,7 +33,7 @@ func _ready() -> void:
 	lanterna.texture_scale = 90; clarao.texture_scale = 180; clarao.color = Color(1, .8, .5); lanterna.shadow_item_cull_mask = 1; clarao.shadow_item_cull_mask = 3
 	for n in [chao, facho, breu, vida, chuva, alto, luzes]: n.light_mask = 0
 	vida.f = desVida; chuva.f = desChuva; alto.f = desAlto; luzes.f = desLuzes
-	hB = corpo("heroi", "heroi", D.hP); hS = sombra("heroi", D.hP)
+	hB = corpo("heroi", "heroi", D.hP); hS = sombra("heroi", D.hP); roupa(false)
 	for i in 5: ESC.append({q = i % 4, x = 3.0 + i * 5, y = -i * 9.0, v = 0.0, e = float(i)})
 	chTex = ImageTexture.create_from_image(Image.create(705, 318, false, Image.FORMAT_RGBA8)); chao.texture = chTex; ajusta()
 
@@ -42,13 +42,13 @@ func le() -> void:
 	if not FileAccess.file_exists("user://ajustes.json"): return
 	var o = JSON.parse_string(FileAccess.get_file_as_string("user://ajustes.json"))
 	if not (o is Dictionary): return
-	MP = o.get("mp", true); GR = o.get("gr", false); Som.mudo = o.get("mudo", false); var a: Dictionary = o.get("aj", {})
+	MP = o.get("mp", true); GR = o.get("gr", false); Som.mudo = o.get("mudo", false); D.fala(o.get("lingua", "en")); var a: Dictionary = o.get("aj", {})
 	for i in AJ:
 		for j in AJ[i]:
 			if a.has(i) and a[i].has(j): AJ[i][j] = float(a[i][j])
 func guarda() -> void:
 	var a := FileAccess.open("user://ajustes.json", FileAccess.WRITE)
-	if a: a.store_string(JSON.stringify({mp = MP, gr = GR, mudo = Som.mudo, aj = AJ}))
+	if a: a.store_string(JSON.stringify({mp = MP, gr = GR, mudo = Som.mudo, lingua = D.lingua, aj = AJ}))
 func ajusta() -> void:
 	var v: Dictionary = AJ.m if MP else AJ.s
 	for m in [mF, mM, mB]:
@@ -63,7 +63,7 @@ func sombra(n: String, P: Array) -> Corpo: var c := Corpo.new(); c.tx = D.tex(n 
 func nasce(z) -> void: z.B = corpo("zumbi", "zumbi", D.zP); z.S = sombra("zumbi", D.zP)
 func roupa(casa: bool) -> void:
 	for c in [hB, hS]: c.tx = D.tex("heroi_b" if casa else "heroi_a"); c.queue_redraw()
-	hB.material.set_shader_parameter("paleta", D.tex("paleta_casa" if casa else "paleta_heroi"))
+	hB.material.set_shader_parameter("cores", D.tex("heroi_cb" if casa else "heroi_ca")); hB.material.set_shader_parameter("relevo", D.tex("heroi_nb" if casa else "heroi_n"))
 func un(a: float, b: float, c: float, f: float, q: float) -> Array: var v := Vector3(a, b, c).normalized(); return [Vector4(v.x, v.y, v.z, f), q]
 func fontes(x: float, y: float, d: int) -> Array:
 	var C: Dictionary = Hist.CASA[Hist.k]; var o := [un(0, .55, .8, .34, 0)]; var X: float = C.ja[0] - x; var Z: float = -(y - C.ja[1] - 4) * 1.8; var n := sqrt(X * X + 676 + Z * Z); var k := 1.75 / (1 + (n / 120) ** 2)
@@ -90,13 +90,13 @@ func acende(B: Corpo, S: Corpo, q: int, x: float, y: float, d: int, q2: int, bri
 	m = S.material; m.set_shader_parameter("pos", P); m.set_shader_parameter("ex", ex); m.set_shader_parameter("ey", ey); m.set_shader_parameter("porta", porta)
 
 # ---------- capsulas: corpos da fisica da Godot. cada uma tem o proprio chao, na profundidade em que caiu
-func capsula(p: Vector2, v: Vector2, piso: float) -> void:
+func capsula(p: Vector2, v: Vector2, piso: float, cart := false) -> void:
 	nCap += 1; var cam_ := 1 << (nCap % 20 + 4); var b := RigidBody2D.new(); var c := CollisionShape2D.new(); var r := CapsuleShape2D.new(); r.radius = 1.0; r.height = 4.0; c.shape = r; b.add_child(c); b.position = p; b.linear_velocity = v; b.angular_velocity = D.R(-30, 30); b.gravity_scale = .42; b.collision_layer = cam_; b.collision_mask = cam_
 	var m := PhysicsMaterial.new(); m.bounce = .48; m.friction = .5; b.physics_material_override = m; b.linear_damp = .3; b.angular_damp = 1.2; b.contact_monitor = true; b.max_contacts_reported = 1; var ch := StaticBody2D.new(); var cs := CollisionShape2D.new(); cs.shape = WorldBoundaryShape2D.new(); ch.add_child(cs); ch.position.y = piso; ch.collision_layer = cam_; ch.collision_mask = cam_; cima.add_child(ch); cima.add_child(b)
 	b.body_entered.connect(func(_o):
 		var f := absf(b.linear_velocity.y) + absf(b.linear_velocity.x) * .3
 		if f > 14: Som.toca("capsula", clampf(f / 90, .15, 1), D.R(.94, 1.08)))
-	capsulas.append({b = b, ch = ch, piso = piso, t = 0.0})
+	capsulas.append({b = b, ch = ch, piso = piso, t = 0.0, cart = cart})
 	if capsulas.size() > 18: tiraCap(capsulas.pop_front())
 func tiraCap(c: Dictionary) -> void: c.b.queue_free(); c.ch.queue_free()
 func chuta() -> void:
@@ -107,7 +107,7 @@ func chuta() -> void:
 			var v: float = (o.ux * (170.0 if o.g > .5 else 85.0) if o.st == "cic" else 0.0) if o == Luta.h else o.vx * 1.5
 			if absf(v) > 12 and absf(o.y * 1.5 - c.piso) < 9 and absf(o.x * 1.5 - b.position.x) < 9: c.t = .4; b.sleeping = false; b.apply_impulse(Vector2(v * D.R(.7, 1.2), -D.R(12, 45)) * b.mass, Vector2(D.R(-1, 1), D.R(-1, 1))); break
 func luzGodot(kit: bool) -> void:
-	lanterna.enabled = not kit; lanterna.position = Vector2(LZ[0], LZ[1]); clarao.enabled = Luta.clar > 0; clarao.position = Luta.fogo; clarao.energy = 1.0
+	lanterna.enabled = not kit; lanterna.position = Vector2(LZ[0], LZ[1]); clarao.enabled = Luta.clar > 0; clarao.position = Luta.fogo; clarao.energy = 1.7 if Luta.h.arma else 1.0
 	for m in [mF, mM]: m.set_shader_parameter("canto", -raiz.position - cima.position)
 	hB.sombreia(Vector2(6, -96), 7, true)
 	for z in Luta.zs: var k: Array = D.ZC[z.B.q]; z.B.sombreia(Vector2(k[0] + D.OX, k[1] + D.OY), 8 * clampf(1.25 - absf(z.y - Luta.h.y) / 30, 0, 1), not Luta.noChao(z))
@@ -198,7 +198,7 @@ func desenha(d: float) -> void:
 	acende(hB, hS, q, h.x, h.y, h.d, D.MV.andam.i + int(h.fm * 24) % 24 if h.anda2 and h.m in ["mira", "tiro"] else -1, false, 0)
 	hB.visible = not (h.inv > 0 and h.m != "dano" and h.m != "morre" and int(t * 14) % 2)
 	ordem.clear(); ordem.append([h.y * 1.5, hB])
-	for z in Luta.zs: acende(z.B, z.S, Luta.qz(z), z.x, z.y, z.d, -1, z.fl > 0, z.ent); ordem.append([z.y * 1.5 - (6 if z.a == "die" else 0), z.B])
+	for z in Luta.zs: acende(z.B, z.S, Luta.qz(z), z.x, z.y, z.d, -1, z.fl > 0, z.ent); z.B.position.y -= roundf(z.alt * 1.5); ordem.append([z.y * 1.5 - (6 if z.a == "die" else 0), z.B])
 	if frente.visible: ordem.append([232.0, frente])
 	ordem.sort_custom(func(A, B): return A[0] < B[0])
 	for i in ordem.size(): ordem[i][1].z_index = 10 + i
@@ -298,12 +298,19 @@ func desLuzes(g: Node2D) -> void:
 			if z.ent and (X > 650 or X < 55): continue
 			g.draw_rect(Rect2(X, roundf(z.y * 1.5 + o[1] + D.OY), 2, 1), Color(.81, .86, .8, minf(1, k * .95)))
 	for c in capsulas:   # deitada ou em pe, conforme a fisica
-		var u := Vector2.UP.rotated(c.b.rotation); var P: Vector2 = c.b.position.round(); var de := absf(u.x) > absf(u.y); g.draw_rect(Rect2(P - (Vector2(2, 1) if de else Vector2(1, 2)), Vector2(3, 2) if de else Vector2(2, 3)), D.cor("#b88a3e")); g.draw_rect(Rect2(P - (Vector2(2, 1) if de else Vector2(1, 2)), Vector2.ONE), D.cor("#f0cf86"))
+		var u := Vector2.UP.rotated(c.b.rotation); var P: Vector2 = c.b.position.round(); var de := absf(u.x) > absf(u.y); g.draw_rect(Rect2(P - (Vector2(2, 1) if de else Vector2(1, 2)), Vector2(3, 2) if de else Vector2(2, 3)), D.cor("#8c2620" if c.cart else "#b88a3e")); g.draw_rect(Rect2(P - (Vector2(2, 1) if de else Vector2(1, 2)), Vector2.ONE), D.cor("#f0cf86"))
 	for p in Luta.part: g.draw_rect(Rect2(roundf(p.x), roundf(p.y - p.z), p.s, p.s), p.c)
 	if h.m == "mira" or h.m == "tiro": var A := Luta.laser(); var b: Vector2 = A.p.round(); fio(g, A.o, A.p, 2, Color(1, .184, .133, .5)); g.draw_rect(Rect2(b - Vector2.ONE, Vector2(3, 3)), D.cor("#ff2f22")); g.draw_rect(Rect2(b, Vector2.ONE), D.cor("#ffd0b8"))
 	if h.risco != null:
 		var A: Dictionary = h.risco
-		if Luta.clar > 0: var c: Vector2 = A.c.round(); var d: int = h.d; g.draw_rect(Rect2(c.x if d > 0 else c.x - 9, c.y - 1, 9, 3), D.cor("#ffb347")); g.draw_rect(Rect2(c.x + (2 if d > 0 else -4), c.y - 4, 3, 9), D.cor("#ffb347")); g.draw_rect(Rect2(c.x if d > 0 else c.x - 5, c.y - 1, 5, 3), D.cor("#fff3c4"))
-		fio(g, A.o, A.p, 14, Color(1, .886, .627, .8))
+		if Luta.clar > 0 and not A.has("fios"): var c: Vector2 = A.c.round(); var d: int = h.d; g.draw_rect(Rect2(c.x if d > 0 else c.x - 9, c.y - 1, 9, 3), D.cor("#ffb347")); g.draw_rect(Rect2(c.x + (2 if d > 0 else -4), c.y - 4, 3, 9), D.cor("#ffb347")); g.draw_rect(Rect2(c.x if d > 0 else c.x - 5, c.y - 1, 5, 3), D.cor("#fff3c4"))
+		if A.has("fios"):
+			A.c = A.o
+			for p in A.fios: fio(g, A.c, p, 10, Color(1, .886, .627, .55))
+			if Luta.clar > 0:   # labareda da escopeta
+				var o: Vector2 = A.c; var e: Vector2 = (A.p - A.c).normalized(); var lado := e.orthogonal()
+				for q in [[30.0, 9.0, "#c8541e"], [22.0, 7.0, "#ffb347"], [13.0, 4.0, "#fff3c4"]]:
+					for a in int(q[0]): var w: float = q[1] * sin(PI * minf(1, (a + 3) / q[0])) * (1.0 if a % 3 else .7); g.draw_rect(Rect2((o + e * a - lado * w).round(), Vector2.ONE * 2), D.cor(q[2])); for b in int(w * 2): g.draw_rect(Rect2((o + e * a + lado * (b - w)).round(), Vector2.ONE * 2), D.cor(q[2]))
+		else: fio(g, A.o, A.p, 14, Color(1, .886, .627, .8))
 	if Hist.fim and Hist.k == "sala" and Hist.lendo == "":
 		for i in 7: g.draw_rect(Rect2(roundf(D.mX(3.1) * 1.5) - 6 + i, 296 + roundf(sin(t * 4) * 3) + i, 13 - 2 * i, 1), D.cor("#e2c27a"))

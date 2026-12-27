@@ -1,6 +1,8 @@
 extends Node
 ## Fischer, zumbis, tiro, faca-lanterna e sangue. Medidas na escala do corpo (a tela usa 1,5x).
 const PENTE := 8
+const TUBO := 5       # cartuchos dentro da escopeta
+const CHUMBO := 9     # chumbos por tiro
 const ZQT := [.16, .17, .16, .16, .24]
 const CAI := {"cai": [.055, .05, .05, .05, .05, .045, .045, .04, .04, .05, .06, .075], "cabeca": [.028, .035, .045, .05, .05, .05, .05, .05, .045, .045, .055, .07], "perna": [.04, .045, .055, .06, .06, .065, .06, .055, .055, .05, .05, .055, .06], "dobra": [.05, .055, .07, .09, .08, .07, .065, .06, .055, .055, .05, .055, .06]}
 const DOR := {"peito": .062, "barriga": .075}
@@ -9,11 +11,11 @@ const CORJ := ["#4c1214", "#3c0f12", "#5e191a", "#2e0c0f", "#360e11"]
 class Heroi:
 	var x := 300.0; var y := 172.0; var d := 1
 	var st := "par"; var g := 0.0; var f := 0.0; var u := 0.0; var a := 0; var tp := 0.0; var k := 0; var ux := 0.0; var uy := 0.0; var v := 0.0; var vy := 0.0
-	var m := ""; var tm := 0.0; var hp := 6; var pente := 8; var res := 8; var inv := 0.0; var ox := 150.0; var oy := -66.0; var nm := 9; var coice := 0.0
+	var m := ""; var tm := 0.0; var hp := 6; var pente := 8; var res := 8; var inv := 0.0; var ox := 150.0; var oy := -66.0; var nm := 9; var coice := 0.0; var arma := 0; var pc := 0; var rc := 0   # arma: 0 pistola, 1 escopeta
 	var fm := .27; var vx := 0.0; var anda2 := false; var gid := 0; var r := 0; var risco = null; var livrou := false
 class Zumbi:
 	var x: float; var y: float; var d: int; var a := "walk"; var t := 0.0; var tq := 0.0; var f := 0; var n := "cai"; var hp := 3; var cd := .5; var ger: float; var vel: float; var fase: float
-	var vx := 0.0; var vy := 0.0; var ent := 0; var fl := 0.0; var fer := 0; var gt := .3; var poca := false; var hit := false; var desv := 0.0; var dl := 1; var ult := -1
+	var vx := 0.0; var vy := 0.0; var ent := 0; var fl := 0.0; var fer := 0; var gt := .3; var poca := false; var hit := false; var desv := 0.0; var dl := 1; var ult := -1; var alt := 0.0; var va := 0.0; var voa := false; var jog := false; var rast := 0.0   # alt: altura do voo quando a escopeta joga longe
 	var B: Node2D; var S: Node2D
 class Grao:
 	var x: float; var y: float; var z: float; var vx := 0.0; var vz := 0.0; var c: Color; var s := 1; var v: float; var g := false; var sg := false
@@ -35,6 +37,15 @@ func vivos() -> int:
 	for z in zs: n += int(z.a != "die")
 	return n
 func tecla(a: int, b := 0) -> bool: return T.get(a, false) or T.get(b, false)
+func cheia() -> int: return TUBO if h.arma else PENTE
+func carga() -> int: return h.pc if h.arma else h.pente
+func reserva() -> int: return h.rc if h.arma else h.res
+func troca(a: int) -> void:
+	if a == h.arma or a == 1 and not Hist.tem("esc"): return
+	h.arma = a; h.coice = 0; Som.toca("bomba" if a else "saca")
+	if h.m in ["mira", "tiro", "rec", "saca"]: modo("saca")
+	if not ratoOn: h.oy = altura()
+func altura() -> float: return D.CN[47][1] + D.OY if h.arma else -66.0   # a escopeta comeca reta, na altura do cano
 func quer() -> bool: return mirT or mirM or tecla(KEY_I, KEY_C)
 func toca1() -> void:
 	Som.liga()
@@ -99,7 +110,7 @@ func passo(dt: float) -> void:
 		else: return
 	var m := sqrt(vx * vx + vy * vy)
 	if m > 1: vx /= m; vy /= m
-	var co: bool = (corre or tecla(KEY_SHIFT)) and absf(vx) > .3
+	var co: bool = (corre or tecla(KEY_SHIFT)) and Hist.k != "kit" and absf(vx) > .3
 	if fila:
 		h.v = 0.0 if h.st == "par" or h.st == "fre" else 95.0 if (float(h.a) if h.st == "arr" else h.g) > .5 else 25.0
 		h.st = "par"; fila = false; atk = 0; gid += 1; h.gid = gid; h.vy = 0
@@ -154,19 +165,21 @@ func po(x: float, y: float, n: int) -> void:
 	for i in n: grao(x * 1.5 + D.R(-14, 14), y * 1.5, 1, D.R(-26, 26), D.R(4, 22), D.cor("#8a7458"), 1, .35)
 
 # ---------- mira
-func cano(n: int, an: Array, kk: int) -> Vector2: var c: Array = D.CN[n + kk]; return Vector2(h.x * 1.5 + h.d * (c[0] + an[0] + D.OX), h.y * 1.5 + c[1] + an[1] + D.OY)
+func cano(n: int, an: Array, kk: int) -> Vector2: var c: Array = D.CN[n + kk + (38 if h.arma else 0)]; return Vector2(h.x * 1.5 + h.d * (c[0] + an[0] + D.OX), h.y * 1.5 + c[1] + an[1] + D.OY)
 func laser() -> Dictionary:
-	var X: float = h.x * 1.5; var Y: float = h.y * 1.5; var alvo := Vector2(X + h.ox, Y + h.oy - h.coice); var an: Array = D.AN[int(h.fm * 24) % 24] if h.anda2 else [0, 0]; var kk := 19 if h.m == "tiro" and h.tm < .07 else 0
+	var X: float = h.x * 1.5; var Y: float = h.y * 1.5; var alvo := Vector2(X + h.ox, Y + h.oy - h.coice); var an: Array = D.AN[int(h.fm * 24) % 24] if h.anda2 else [0, 0]; var kk := 19 if h.m == "tiro" and (h.tm > .04 and h.tm < .16 if h.arma else h.tm < .07) else 0
 	var ang := func(n: int) -> float:
 		var c := cano(n, an, kk)
 		if c.distance_to(alvo) > 30 and (alvo.x - c.x) * h.d > 14: return rad_to_deg(atan2(c.y - alvo.y, (alvo.x - c.x) * h.d))
 		return rad_to_deg(atan2(Y + D.OMB[1] + an[1] + D.OY - alvo.y, maxf(6, (alvo.x - (X + h.d * (D.OMB[0] + an[0] + D.OX))) * h.d)))
 	var me := 1e9; var n: int = h.nm
 	for i in 19:
-		var er: float = absf(clampf(ang.call(i), -47, 47) - (45 - 5 * i)) - (.8 if i == h.nm else 0.0)
+		var er: float = absf(clampf(ang.call(i), -47, 47) - (45 - 5 * i)) - (.8 if i == h.nm else 0.0) - (3.0 if i == 9 and h.arma else 0.0)   # a escopeta fica reta nos desvios pequenos
 		if er < me: me = er; n = i
-	h.nm = n; var o := cano(n, an, kk); var e := deg_to_rad(clampf(clampf(ang.call(n), -47, 47), 45 - 5 * n - 3.2, 45 - 5 * n + 3.2)); var u := Vector2(cos(e) * h.d, -sin(e)); var piso := minf(maxf(Y + 10, alvo.y + 4), 316)
-	var V := zs.filter(func(z): return z.a != "die"); V.sort_custom(func(a, b): return a.y > b.y); var t := 0
+	var fo := 5.6 if n == 9 and h.arma else 3.2; h.nm = n; var o := cano(n, an, kk); var e := deg_to_rad(clampf(clampf(ang.call(n), -47, 47), 45 - 5 * n - fo, 45 - 5 * n + fo)); var u := Vector2(cos(e) * h.d, -sin(e)); var piso := minf(maxf(Y + 10, alvo.y + 4), 316)
+	return raio(o, u, piso)
+func raio(o: Vector2, u: Vector2, piso: float, fora := []) -> Dictionary:
+	var V := zs.filter(func(z): return z.a != "die" and not z in fora); V.sort_custom(func(a, b): return a.y > b.y); var t := 0
 	while t < 900:
 		var p := o + u * t
 		if p.x < 36 or p.x > 658 or p.y < 0: break
@@ -221,7 +234,54 @@ func corta() -> void:
 		if z.a == "die" or z.ult == h.gid: continue
 		var dx: float = (z.x - h.x) * h.d
 		if dx > -12 and dx < 47 and absf(z.y - h.y) < 18: z.ult = h.gid; fere(z, 1, "barriga", Vector2(z.x * 1.5 - h.d * 6, z.y * 1.5 - (10 if noChao(z) else 62)), true)
+## escopeta: nove chumbos em leque. Quem leva de perto sai voando; metade dos chumbos atravessa e pega quem vem atras
+func escopeta() -> void:
+	if h.pc <= 0: Som.toca("seco"); recp = true; return
+	h.pc -= 1; var L := laser(); modo("tiro"); Som.toca("escopeta", 1.0, D.R(.96, 1.04)); clar = .13; fogo = L.o; tremor = 9; h.r = -1; pausa = .05   # primeiro o fogo, com a arma reta; o coice vem depois
+	var u: Vector2 = (L.p - L.o).normalized(); var piso := minf(maxf(h.y * 1.5 + 10, h.y * 1.5 + h.oy + 26), 316); var c: Array = D.CN[h.nm + 57]; var fios := []; var M := {}
+	if u == Vector2.ZERO: u = Vector2(h.d, 0)
+	for i in CHUMBO:
+		var v := u.rotated(deg_to_rad((i - 4) * 1.5 + D.R(-.7, .7))); var fora := []; var fim: Vector2
+		for passa in 2:
+			var A := raio(L.o, v, piso, fora); fim = A.p
+			if A.z:
+				if not M.has(A.z): M[A.z] = {n = 0, cab = 0, parte = A.parte, p = A.p}
+				M[A.z].n += 1; M[A.z].cab += int(A.parte == "cabeca")
+				if i == 4: M[A.z].parte = A.parte; M[A.z].p = A.p
+				fora.append(A.z)
+				if i % 2 == 0: continue
+			elif A.chao: po(A.p.x / 1.5, A.p.y / 1.5, 3)
+			break
+		fios.append(fim)
+	h.risco = {o = L.o, p = L.p, c = Vector2(h.x * 1.5 + h.d * (c[0] + D.OX), h.y * 1.5 + c[1] + D.OY), v = .1, fios = fios}
+	for i in 16: grao(L.o.x + h.d * D.R(0, 14), h.y * 1.5, h.y * 1.5 - L.o.y, h.d * D.R(10, 95), D.R(4, 34), D.cor(["#8f938c", "#6c706c", "#b9b7ab"][i % 3]), 1 + i % 2, D.R(.3, .8))
+	if livre(h.x - h.d * 3, h.y): h.x -= h.d * 3
+	for z in M:
+		var q: Dictionary = M[z]; var dd := absf(z.x - h.x); var f := clampf(1.25 - dd / 260, .3, 1.0); var dano := maxi(1, roundi(q.n * f * .75)); var parte: String = "cabeca" if q.cab >= 3 else "peito" if q.parte == "cabeca" else q.parte
+		if q.cab >= 3 and f > .5: dano = 9
+		fere(z, dano, parte, q.p, false); arremessa(z, f * minf(1, q.n / 5.0)); pausa = .13; tremor = 10
+func arremessa(z: Zumbi, f: float) -> void:
+	z.d = 1 if h.x > z.x else -1; z.vx = h.d * lerpf(90, 300, f); z.va = lerpf(40, 185, f); z.voa = true; z.jog = true; z.rast = 0
+	if z.a == "die" and z.n in ["perna", "dobra"]: z.n = "cai"
+	elif z.a == "hurt": z.a = "derr"; z.n = "cai"; z.t = 0; z.tq = 0; z.f = 0
+	for i in int(26 * f): sangue(z.x + D.R(-5, 5), z.y, D.R(45, 95), h.d, 1)
+## no ar ele nao raspa no chao; bateu na parede, para e escorrega
+func voo(z: Zumbi, dt: float) -> void:
+	var x0: float = z.x; z.x = clampf(z.x + z.vx * dt, minf(x0, 78), maxf(x0, 400))
+	if absf(z.vx) > 90 and absf(z.x - x0) < absf(z.vx * dt) * .4:
+		Som.toca("cai"); tremor = maxf(tremor, 6); sangue(z.x, z.y, z.alt + 60, -D.sinal(z.vx), 14); z.vx *= -.12
+	if z.voa:
+		z.va -= 620 * dt; z.alt += z.va * dt
+		if z.alt <= 0:
+			z.alt = 0; po(z.x, z.y, 9)
+			if z.va < -90: z.va *= -.28; z.vx *= .7; Som.toca("cai"); tremor = maxf(tremor, 4)
+			else: z.va = 0; z.voa = false
+	else:
+		z.vx = move_toward(z.vx, 0, 520 * dt); z.rast += absf(z.x - x0)
+		if z.rast > 5: z.rast = 0; Mundo.gota(z.x * 1.5 + D.R(-10, 10), z.y * 1.5 + D.R(-3, 3), 2)
+
 func atira() -> void:
+	if h.arma: escopeta(); return
 	if h.pente <= 0: Som.toca("seco"); recp = true; return
 	h.pente -= 1; var L := laser(); modo("tiro"); Som.toca("tiro", 1.0, D.R(.96, 1.04)); clar = .055; fogo = L.o; tremor = 3; h.coice = 11
 	var c: Array = D.CN[h.nm + 19]; h.risco = {o = L.o, p = L.p, c = Vector2(h.x * 1.5 + h.d * (c[0] + D.OX), h.y * 1.5 + c[1] + D.OY), v = .045}
@@ -230,7 +290,7 @@ func atira() -> void:
 	if L.z: fere(L.z, 9 if L.parte == "cabeca" else 1, L.parte, L.p, false)
 	elif L.chao: po(L.p.x / 1.5, L.p.y / 1.5, 7)
 func temBala() -> bool:
-	if h.res > 0: return true
+	if reserva() > 0: return true
 	Som.toca("seco"); UI.dica("Sem munição. Bata com a lanterna", 2.5); return false
 func luta(dt: float, vx: float, vy: float) -> bool:
 	h.inv = maxf(0, h.inv - dt); h.coice = move_toward(h.coice, 0, (24 + h.coice * 9) * dt); h.tm += dt; h.anda2 = false
@@ -246,16 +306,22 @@ func luta(dt: float, vx: float, vy: float) -> bool:
 	if h.m == "":
 		pede = false
 		if recp and not temBala(): recp = false
-		if recp and h.pente < PENTE and atk < 0: modo("rec"); h.r = 0; recp = false; return true
+		if recp and carga() < cheia() and atk < 0: modo("rec"); h.r = 0; recp = false; return true
 		recp = false
 		if not quer() or atk >= 0 or fila: return false
 		modo("saca"); Som.toca("saca")
-		if not ratoOn: h.ox = h.d * 150; h.oy = -66
+		if not ratoOn: h.ox = h.d * 150; h.oy = altura()
 		h.nm = 9
-		if not ensinou: ensinou = true; UI.dica("Arraste na direita para mover o laser. Na esquerda anda" if UI.toque and not mirM else "O mouse move o laser. Clique atira, R recarrega", 5)
+		if not ensinou: ensinou = true; UI.dica("Arraste na direita para mover o laser. A alavanca anda" if UI.toque and not mirM else "O mouse move o laser. Clique atira, R recarrega", 5)
 	if h.m == "saca":
 		if h.tm < .1: return true
 		modo("mira")
+	if h.m == "rec" and h.arma:   # um cartucho por vez; atirar interrompe
+		if h.r == 0 and h.tm > .24: h.r = 1; h.pc += 1; h.rc -= 1; Som.toca("cartucho")
+		if h.tm > .42:
+			h.tm = 0; h.r = 0
+			if h.pc >= TUBO or h.rc <= 0 or pede: Som.toca("bomba"); modo("mira" if quer() else "")
+		return true
 	if h.m == "rec":
 		if h.r == 0: h.r = 1; Som.toca("pente")
 		if h.r == 1 and h.tm > .95: h.r = 2; Som.toca("pente")
@@ -265,11 +331,16 @@ func luta(dt: float, vx: float, vy: float) -> bool:
 		var k := 1 - exp(-22 * dt); var a := Mundo.naTela(rato); h.ox += (a.x - h.x * 1.5 - h.ox) * k; h.oy += (a.y - h.y * 1.5 - h.oy) * k
 	h.ox = clampf(h.ox, 40 - h.x * 1.5, 654 - h.x * 1.5); h.oy = clampf(h.oy, -h.y * 1.5 + 4, 316 - h.y * 1.5)
 	if absf(h.ox) > 12 and D.sinal(h.ox) != h.d: h.d = D.sinal(h.ox)
-	if h.m == "tiro" and h.tm > .2: h.m = "mira"
+	if h.m == "tiro" and h.arma:
+		if h.r < 0 and h.tm > .04: h.r = 0; h.coice = 30
+		if h.r == 0 and h.tm > .24:
+			h.r = 1; Som.toca("bomba"); var L := laser(); Mundo.capsula(Vector2(h.x * 1.5 + h.d * 24, minf(L.o.y, h.y * 1.5 - 60)), Vector2(-h.d * D.R(30, 65), -D.R(80, 120)), h.y * 1.5 + D.R(-3, 5), true)
+		if h.tm > .62: h.m = "mira"
+	elif h.m == "tiro" and h.tm > .2: h.m = "mira"
 	if not quer() and h.m == "mira": modo(""); return false
 	if recp:
 		recp = false
-		if h.pente < PENTE and temBala(): modo("rec"); h.r = 0; return true
+		if carga() < cheia() and temBala(): modo("rec"); h.r = 0; return true
 	var n := sqrt(vx * vx + vy * vy)
 	if n and h.m == "mira":
 		var F := 30.0 if vx * h.d < -.1 else 40.0; var a := vx / maxf(1, n) * F * dt; var b := vy / maxf(1, n) * F * .75 * dt; var X: float = h.x; var Y: float = h.y
@@ -302,15 +373,18 @@ func zumbi(z: Zumbi, dt: float) -> void:
 	if z.fer and z.a != "die":
 		z.gt -= dt
 		if z.gt < 0: z.gt = D.R(.25, .7) / z.fer; grao(z.x * 1.5 + D.R(-6, 6), z.y * 1.5, D.R(40, 70), 0, 0, D.cor(CORJ[1]), 1, 2, true, true)
+	if z.jog and z.a in ["die", "derr"]: voo(z, dt)
 	if z.a == "die":
-		if caindo(z, dt) and not z.poca: z.poca = true; Mundo.poca(z.x * 1.5 + z.d * (1 if z.n == "perna" or z.n == "dobra" else -1) * (44 if z.n == "cabeca" else 22), z.y * 1.5, D.R(20, 28))
-		z.vx = move_toward(z.vx, 0, (300 if z.n == "cabeca" else 240) * dt); anda3(z, z.vx * dt, 0); return
+		if caindo(z, dt) and not z.poca and not z.voa and absf(z.vx) < 20: z.poca = true; Mundo.poca(z.x * 1.5 + z.d * (1 if z.n == "perna" or z.n == "dobra" else -1) * (44 if z.n == "cabeca" else 22), z.y * 1.5, D.R(20, 28))
+		if not z.jog: z.vx = move_toward(z.vx, 0, (300 if z.n == "cabeca" else 240) * dt)
+		if not z.jog: anda3(z, z.vx * dt, 0)
+		return
 	z.ger -= dt
 	if z.ger < 0: z.ger = D.R(3, 8); Som.gemido(clampf(.32 - dd / 1300, .04, .3))
 	match z.a:
 		"derr":
 			caindo(z, dt)
-			if z.t > 2.1: z.a = "ergue"; z.t = 0; Som.gemido(.35)
+			if z.t > 2.1 and not z.voa: z.jog = false; z.vx = 0; z.a = "ergue"; z.t = 0; Som.gemido(.35)
 			return
 		"ergue":
 			z.f = maxi(0, 13 - int(z.t * 14))
@@ -382,6 +456,12 @@ func quadro(dt: float) -> void:
 		if p.v <= 0: part.remove_at(i)
 func pose() -> int:
 	var M := D.MV
+	if h.arma:
+		match h.m:
+			"saca": return M.esaca.i + clampi(int(h.tm / .034), 0, 2)
+			"mira": return M.emira.i + h.nm
+			"tiro": return (M.etiro.i if h.tm > .04 and h.tm < .16 else M.ebomba.i if h.tm > .24 and h.tm < .44 else M.emira.i) + h.nm
+			"rec": return M.erec.i + int(h.tm / .42 * 4) % 4
 	match h.m:
 		"saca": return M.saca.i + clampi(int(h.tm / .034), 0, M.saca.n - 1)
 		"mira": return M.mira.i + h.nm

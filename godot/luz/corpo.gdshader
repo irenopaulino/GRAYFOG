@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // luz de cada ponto do corpo: material, tom e relevo vem da folha; as fontes de luz vem do comodo
-uniform sampler2D relevo:filter_nearest;uniform sampler2D paleta:filter_nearest;
+uniform sampler2D relevo:filter_nearest;uniform sampler2D cores:filter_nearest;uniform sampler2D paleta:filter_nearest;
 uniform vec3 lim[14];uniform vec4 luz[10];uniform float quente[10];uniform int nl=0;uniform float am=.13;
 uniform vec2 pos=vec2(0.);uniform float lado=1.;uniform int porta=0;uniform float fino=0.;uniform float some=0.;
 varying float parte;varying vec2 mundo;
@@ -13,7 +13,7 @@ if(porta==1&&mundo.x>batente(mundo.y))discard;if(porta==-1&&mundo.x<705.-batente
 vec3 n=(floor(texture(relevo,UV).rgb*255.+.5)-128.)/120.;float F=am+(t.b-100.)/100.,Q=0.;
 for(int i=0;i<nl;i++){float k=clamp(dot(n,luz[i].xyz),0.,1.)*luz[i].w;F+=k;Q+=k*quente[i];}
 int s=0;int g=int(t.g);if(g>0&&g<9)s=clamp(g+int(clamp(floor((F-.72)*1.6+.5),-1.,1.)),1,4);else if(g>=9)s=1+(F>lim[m].x?1:0)+(F>lim[m].y?1:0)+(F>lim[m].z?1:0);
-if(m==14)s=clamp(g+int(clamp(floor((F-.72)*2.2+.5),-2.,1.)),0,14);   // rosto: tons proprios, a luz sobe ou desce na escala
-// corpo do Fischer: o volume 3D aparece em 8 tons, com a mesma luz de base da cabeca
-else if(fino>.5&&m!=7&&m!=8&&m!=13){float k=(.14+1.*max(0.,dot(normalize(n),vec3(.64,-.43,.64))))*clamp((t.b+18.)/118.,.3,1.08);float e=k*8.2-1.15-(g<9?1.3:0.)+clamp((F-.72)*2.2,-2.,1.2);s=5+clamp(int(floor(e+.5)),0,7);}
-COLOR=vec4(texelFetch(paleta,ivec2(s,m*2+(Q>.5?1:0)),0).rgb,1.);}
+if(m==14){int q=g/5,k=g-q*5;s=g==0?0:q*5+clamp(k+int(clamp(floor((F-.72)*1.6+.5),-1.,1.)),q==0?1:0,4);}   // rosto: cabelo, barba e pele, cada um na sua fila de 5 tons
+COLOR=vec4(texelFetch(paleta,ivec2(s,m*2+(Q>.5?1:0)),0).rgb,1.);
+// Fischer: cor do modelo 3D; as luzes do comodo clareiam, escurecem e esquentam por cima
+if(fino>.5){float k=clamp(.62+(F-.42)*.62,.5,1.7);vec3 q=mix(vec3(1.),vec3(1.16,1.,.78),clamp(Q*.8,0.,1.));COLOR=vec4(min(texture(cores,UV).rgb*k*q,vec3(1.)),1.);}}

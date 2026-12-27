@@ -10,6 +10,10 @@ var LN: Array; var AN: Array; var CN: Array; var MV: Dictionary; var ZN: Diction
 var zmat: PackedByteArray
 var cores := {}
 var texs := {}
+# o portugues no codigo e a chave; cada lingua e um arquivo dados/lingua_XX.json (portugues: traducao).
+# lingua nova = o arquivo + o codigo dela aqui. O que faltar nela sai em ingles
+const LINGUAS := ["en", "pt"]
+var lingua := "en"
 
 func _init() -> void:
 	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dados/corpos.json"))
@@ -21,7 +25,16 @@ func _init() -> void:
 	for k in MV:
 		MV[k].i = int(MV[k].i); MV[k].n = int(MV[k].n)
 	for k in j.ZN: ZN[k] = [int(j.ZN[k][0]), int(j.ZN[k][1])]
+	for l in LINGUAS:
+		var o: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dados/lingua_%s.json" % (l if l != "pt" else "en"))); var T := Translation.new(); T.locale = l
+		for q in o: T.add_message(q, q if l == "pt" else o[q])
+		TranslationServer.add_translation(T)
+	fala(lingua)
 	zmat = FileAccess.get_file_as_bytes("res://dados/zumbi.bin")
+
+func fala(l: String) -> void: lingua = l if l in LINGUAS else "en"; TranslationServer.set_locale(lingua)
+## traduz. Texto inteiro posto num Label ja se traduz sozinho; so o que e montado em pedacos precisa disto
+func t(s: String) -> String: return TranslationServer.translate(s)
 
 func cor(s: String) -> Color:
 	var c = cores.get(s)

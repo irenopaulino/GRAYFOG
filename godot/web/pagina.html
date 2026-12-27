@@ -1,13 +1,13 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Grayfog, na Godot</title>
-<meta name="claude:search" content="Teste jogável do Grayfog feito na Godot, pixel art de lado: abertura de madrugada em que o detetive Mark Fischer frita um ovo na kitnet dele, num joguinho de força e precisão, e depois a fase da cabana, com lanterna, pistas, puzzles e zumbis.">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Grayfog</title>
+<meta name="claude:search" content="Playable test of Grayfog, a side-view pixel art horror game made in Godot: detective Mark Fischer, a body in Black Lake, and a cabin with a flashlight, clues, puzzles and zombies. English and Portuguese.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
 canvas{display:block;touch-action:none;outline:none;image-rendering:pixelated}
 #carga{position:fixed;inset:0;background:#000;color:#cfcabb;font:16px/1.5 "Courier New",monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
 #fio{width:220px;height:4px;background:#2a2824}#fio i{display:block;height:100%;width:0;background:#d8c79a}</style>$GODOT_HEAD_INCLUDE</head>
-<body><canvas id="canvas">Seu navegador não abre este jogo.</canvas>
-<div id="carga"><span id="diz">Carregando Grayfog</span><div id="fio"><i></i></div></div>
+<body><canvas id="canvas">Your browser cannot run this game.</canvas>
+<div id="carga"><span id="diz">Loading Grayfog</span><div id="fio"><i></i></div></div>
 <script>
 // motor e dados vao comprimidos: menos espera no celular
 const busca=window.fetch.bind(window);
@@ -16,7 +16,7 @@ const r=await busca(s.replace(n,n.replace('.','-')+'.bin'),o);if(!r.ok)return r;
 </script>
 <script src="$GODOT_URL"></script>
 <script>
-{const C=$GODOT_CONFIG,E=new Engine(C),$=i=>document.getElementById(i),mal=e=>{console.error(e);$('diz').textContent='Não abriu: '+(e&&e.message||e)+'. Recarregue a página.'};
+{const C=$GODOT_CONFIG,E=new Engine(C),$=i=>document.getElementById(i),mal=e=>{console.error(e);$('diz').textContent='Could not open: '+(e&&e.message||e)+'. Reload the page.'};
 const f=Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
 if(f.length)mal(f.join('. '));else E.startGame({onProgress:(a,b)=>{if(b>0)$('fio').firstElementChild.style.width=Math.min(100,a/b*100)+'%'}}).then(()=>$('carga').remove(),mal)}
 </script></body></html>
